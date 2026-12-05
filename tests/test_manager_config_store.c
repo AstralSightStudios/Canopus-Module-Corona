@@ -191,7 +191,7 @@ static void bind_errors(const char *fault) {
     unsigned opened;
     struct canopus_context_v1 unsupported = context;
     assert(rh_manager_config_bind(NULL) == CANOPUS_SVC_ERR_UNSUPPORTED);
-    unsupported.struct_size = 0;
+    unsupported.fs = 0;
     assert(rh_manager_config_bind(&unsupported) == CANOPUS_SVC_ERR_UNSUPPORTED);
     opened = pointer_opens;
     for (i = 0; i < sizeof(bad_roots) / sizeof(bad_roots[0]); ++i) {

@@ -1276,7 +1276,7 @@ int rh_manager_ui_set_data_hooks(const struct rh_manager_data_hooks *hooks) {
 }
 int rh_manager_ui_register(const struct canopus_context_v1 *ctx) {
     int rc;
-    if(!ctx || ctx->struct_size<sizeof(*ctx) || !ctx->ui || !ctx->ui->set_entry || !ctx->ui->post || !ctx->display || !ctx->display->get_resolution || !ctx->time || !ctx->time->monotonic_ms) return CANOPUS_SVC_ERR_UNSUPPORTED;
+    if(!ctx || !ctx->ui || !ctx->ui->set_entry || !ctx->ui->post || !ctx->display || !ctx->display->get_resolution || !ctx->time || !ctx->time->monotonic_ms) return CANOPUS_SVC_ERR_UNSUPPORTED;
     if(U.ctx && U.ctx!=ctx) return CANOPUS_SVC_ERR_STATE;
     U.ctx=ctx;
     if(!U.subscribed) {rc=rh_manager_subscribe(changed,0);if(rc) return rc;U.subscribed=1;}
@@ -1284,7 +1284,7 @@ int rh_manager_ui_register(const struct canopus_context_v1 *ctx) {
 }
 int rh_manager_launcher_register(const struct canopus_context_v1 *ctx) {
     const char *icon=0;int32_t rc;struct canopus_app_entry_v1 app={sizeof(app),"Corona",0,0,0};
-    if(!ctx || ctx->struct_size<sizeof(*ctx) || !ctx->launcher || !ctx->launcher->register_app) return CANOPUS_SVC_ERR_UNSUPPORTED;
+    if(!ctx || !ctx->launcher || !ctx->launcher->register_app) return CANOPUS_SVC_ERR_UNSUPPORTED;
     TRY(rh_manager_assets_install(ctx));TRY(rh_manager_asset_ensure(RH_MANAGER_ASSET_LOGO,&icon));
     app.icon=icon;rc=ctx->launcher->register_app(ctx,&app);return rc<0?rc:0;
 }

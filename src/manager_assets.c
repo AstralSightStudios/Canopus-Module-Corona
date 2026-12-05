@@ -185,7 +185,7 @@ int rh_manager_assets_install(const struct canopus_context_v1 *ctx) {
     char next_root[CANOPUS_FS_PATH_MAX];
     uint32_t length, i;
     int rc;
-    if (!ctx || ctx->struct_size < sizeof(*ctx) || !ctx->fs ||
+    if (!ctx || !ctx->fs ||
         !ctx->fs->get_data_path || !ctx->fs->stat)
         return CANOPUS_SVC_ERR_UNSUPPORTED;
     rc = ctx->fs->get_data_path(ctx, next_root, sizeof(next_root));

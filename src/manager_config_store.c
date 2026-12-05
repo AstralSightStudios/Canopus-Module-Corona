@@ -88,7 +88,7 @@ int rh_manager_config_bind(const struct canopus_context_v1 *ctx) {
     char root[CANOPUS_FS_PATH_MAX], relative[POINTER_BYTES];
     uint32_t length;
     int rc;
-    if (!ctx || ctx->struct_size < sizeof(*ctx) || !ctx->fs ||
+    if (!ctx || !ctx->fs ||
         !ctx->fs->get_data_path || !ctx->fs->open || !ctx->fs->read ||
         !ctx->fs->write || !ctx->fs->close || !ctx->fs->rename)
         return CANOPUS_SVC_ERR_UNSUPPORTED;
