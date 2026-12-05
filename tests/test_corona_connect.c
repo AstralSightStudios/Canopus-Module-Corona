@@ -486,7 +486,24 @@ static void test_local_cancel_checkpoint_failure(void) {
     assert(fs_exists(&ctx,"/data/canopus/m.corona/incoming/archive.zip")==0);
     teardown();
 }
+static void test_missing_data_root(void) {
+    char base[256];
+    strcpy(base,"/tmp/corona-connect-XXXXXX");assert(mkdtemp(base));
+    assert(snprintf(sandbox,sizeof(sandbox),"%s/m.corona",base)<(int)sizeof(sandbox));
+    listener=0;receiver=0;memset(&ui,0,sizeof(ui));reply_size=sends=io_calls=short_write=short_read=0;
+    write_fail_after=record_sync_fail_after=-1;fail_sync=fail_record_write=fail_read=fail_close=send_busy=find_result=begin_result=begin_count=step_count=abort_count=alloc_fail=list_result=0;
+    remote=1;install_result=1;peak_bytes=0;clock_advance=1000;extract_generation=extract_written=0;
+    cancel_result=0;cancel_count=0;
+    assert(fs_exists(&ctx,"/data/canopus/m.corona")==0);
+    assert(!rh_connect_create(&ctx,&hooks,&receiver));
+    assert(fs_exists(&ctx,"/data/canopus/m.corona")==1);
+    assert(fs_exists(&ctx,"/data/canopus/m.corona/incoming")==1);
+    assert(!rh_connect_start(receiver));assert(listener);
+    rh_connect_destroy(receiver);assert(!listener && !allocations && !live_bytes);
+    cleanup_tree(base);
+}
 int main(void) {
+    test_missing_data_root();
     test_roundtrip();test_retry_and_barriers();test_backpressure_and_ack();test_short_write_failure();test_reboot_checkpoint();
     test_hash_and_install_recovery();test_active_refusal_is_retryable();test_corruption_and_high_water();test_failed_open_and_limits();test_failed_open_shutdown();test_token_exhaustion();
     test_committed_install_checkpoint_failure();test_deleted_package_reinstall();test_cached_open_repairs_high_water();

@@ -531,12 +531,17 @@ int rh_connect_create(const struct canopus_context_v1 *ctx,const struct rh_conne
     canopus_memset(root,0,sizeof(root));rc=ctx->fs->get_data_path(ctx,root,sizeof(root));n=(uint32_t)canopus_strnlen(root,sizeof(root));
     if(rc<0 || !n || n==sizeof(root)) { rc=-IO;goto failed; }
     while(n && root[n-1u]=='/')root[--n]=0;
+    if(!n) { rc=-IO;goto failed; }
     rc=path(r->incoming,root,"/incoming/");if(rc)goto failed;
     rc=path(r->archive,r->incoming,"archive.zip");if(rc)goto failed;
+    /* Supervisor auto-creates the module data root only for relative FS paths;
+     * ensure root exists before creating <root>/incoming on a fresh install. */
+    x=ctx->fs->exists(ctx,root);if(x==0)rc=ctx->fs->mkdir(ctx,root);else rc=x<0 ? -IO:0;
+    if(rc<0 && rc!=CANOPUS_SVC_ERR_EXIST) { rc=-IO;goto failed; }
     r->incoming[canopus_strlen(r->incoming)-1u]=0;
     x=ctx->fs->exists(ctx,r->incoming);if(x==0)rc=ctx->fs->mkdir(ctx,r->incoming);else rc=x<0 ? -IO:0;
     r->incoming[canopus_strlen(r->incoming)]='/'; /* restore trailing slash; zeroed struct supplies the terminator. */
-    if(rc<0) { rc=-IO;goto failed; }
+    if(rc<0 && rc!=CANOPUS_SVC_ERR_EXIST) { rc=-IO;goto failed; }
     x=read_record(r,0,a);y=read_record(r,1,b);
     if(x<=0 && y<=0) {
         if(x || y) { rc=-IO;goto failed; }

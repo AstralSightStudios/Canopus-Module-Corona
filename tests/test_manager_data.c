@@ -769,7 +769,7 @@ static void test_damaged_hash_reinstall(void) {
 }
 static void test_versioned_directory_cleanup(void) {
     for(unsigned scenario=0;scenario<5;scenario++) {
-        struct canopus_services_v1 svc={0};struct canopus_context_v1 versioned=ctx;
+        struct canopus_services_v1 svc={.struct_size=sizeof(svc)};struct canopus_context_v1 versioned=ctx;
         struct canopus_fs_obj current=fs;struct rh_manager_data *d=0;
         void *legacy=0;uint32_t calls=rmdir_calls;
         svc.group_version[CANOPUS_SVC_FS]=scenario==0 ? 1:2;versioned.services=&svc;
@@ -797,7 +797,7 @@ static void test_versioned_directory_cleanup(void) {
     }
 }
 static void test_v2_config_and_overlay_cleanup(void) {
-    struct canopus_services_v1 svc={0};struct canopus_context_v1 versioned=ctx;
+    struct canopus_services_v1 svc={.struct_size=sizeof(svc)};struct canopus_context_v1 versioned=ctx;
     struct rh_manager_data *d=0;char path[160];
     svc.group_version[CANOPUS_SVC_FS]=2;versioned.services=&svc;
     setup();

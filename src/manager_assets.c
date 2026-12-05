@@ -11,13 +11,25 @@ struct asset_record {
 
 static const struct canopus_context_v1 *asset_context;
 static char asset_root[CANOPUS_FS_PATH_MAX];
-static char asset_paths[RH_MANAGER_ASSET_COUNT][CANOPUS_FS_PATH_MAX];
+static char asset_cache_dir[CANOPUS_FS_PATH_MAX];
+static char asset_cache_tmp[CANOPUS_FS_PATH_MAX];
+static char asset_source_paths[RH_MANAGER_ASSET_COUNT][CANOPUS_FS_PATH_MAX];
+static char asset_cache_paths[RH_MANAGER_ASSET_COUNT][CANOPUS_FS_PATH_MAX];
+static const char *asset_resolved_paths[RH_MANAGER_ASSET_COUNT];
 static uint32_t verified_assets;
+static uint32_t synced_assets;
+static uint8_t asset_copy_buf[2][512];
 
 static uint32_t text_length(const char *text, uint32_t capacity) {
     uint32_t length = 0;
     while (length < capacity && text[length]) length++;
     return length;
+}
+
+static int text_equal(const char *a, const char *b) {
+    uint32_t i = 0;
+    while (a[i] && a[i] == b[i]) i++;
+    return a[i] == b[i];
 }
 
 static int join_path(char *out, const char *directory, const char *name) {
@@ -32,32 +44,178 @@ static int join_path(char *out, const char *directory, const char *name) {
     return 0;
 }
 
-/* Package resources are extracted by the installer into the module data root
- * as one flat file per asset. Nothing is decoded or written here: bind the
- * data root and resolve each declared resource by name. */
+static int ensure_dir(const struct canopus_context_v1 *ctx, const char *path) {
+    struct canopus_fs_stat st;
+    int rc = ctx->fs->stat(ctx, path, &st);
+    if (rc == 0) return st.is_dir ? 0 : CANOPUS_SVC_ERR_NOTDIR;
+    if (rc != CANOPUS_SVC_ERR_NOTFOUND) return rc;
+    rc = ctx->fs->mkdir(ctx, path);
+    if (rc == 0) return 0;
+    if (rc != CANOPUS_SVC_ERR_EXIST) return rc;
+    rc = ctx->fs->stat(ctx, path, &st);
+    if (rc < 0) return rc;
+    return st.is_dir ? 0 : CANOPUS_SVC_ERR_NOTDIR;
+}
+
+static int read_exact(const struct canopus_context_v1 *ctx, int fd,
+                      uint8_t *buf, uint32_t want) {
+    uint32_t done = 0;
+    while (done < want) {
+        int32_t got = ctx->fs->read(ctx, fd, buf + done, want - done);
+        if (got < 0) return got;
+        if (got == 0 || (uint32_t)got > want - done) return CANOPUS_SVC_ERR_IO;
+        done += (uint32_t)got;
+    }
+    return 0;
+}
+
+static int files_equal(const struct canopus_context_v1 *ctx, const char *a,
+                       const char *b, uint32_t size) {
+    int fa, fb, rc = 0, same = 1;
+    uint32_t left = size;
+    fa = ctx->fs->open(ctx, a, CANOPUS_FS_READ);
+    if (fa < 0) return fa;
+    fb = ctx->fs->open(ctx, b, CANOPUS_FS_READ);
+    if (fb < 0) {
+        (void)ctx->fs->close(ctx, fa);
+        return fb;
+    }
+    while (left > 0u) {
+        uint32_t chunk = left < sizeof(asset_copy_buf[0]) ? left : (uint32_t)sizeof(asset_copy_buf[0]);
+        uint32_t i;
+        rc = read_exact(ctx, fa, asset_copy_buf[0], chunk);
+        if (rc < 0) break;
+        rc = read_exact(ctx, fb, asset_copy_buf[1], chunk);
+        if (rc < 0) break;
+        for (i = 0; i < chunk; i++) {
+            if (asset_copy_buf[0][i] != asset_copy_buf[1][i]) {
+                same = 0;
+                break;
+            }
+        }
+        if (!same) break;
+        left -= chunk;
+    }
+    (void)ctx->fs->close(ctx, fb);
+    (void)ctx->fs->close(ctx, fa);
+    return rc < 0 ? rc : same;
+}
+
+static int copy_asset(const struct canopus_context_v1 *ctx, const char *src,
+                      const char *dst, uint32_t size) {
+    int use_tmp = ctx->fs->rename != 0;
+    const char *target = use_tmp ? asset_cache_tmp : dst;
+    int fs_in, fs_out, rc = 0, close_rc;
+    uint32_t left = size;
+    fs_in = ctx->fs->open(ctx, src, CANOPUS_FS_READ);
+    if (fs_in < 0) return fs_in;
+    fs_out = ctx->fs->open(ctx, target, CANOPUS_FS_WRITE);
+    if (fs_out < 0) {
+        (void)ctx->fs->close(ctx, fs_in);
+        return fs_out;
+    }
+    while (left > 0u) {
+        uint32_t chunk = left < sizeof(asset_copy_buf[0]) ? left : (uint32_t)sizeof(asset_copy_buf[0]);
+        uint32_t written = 0;
+        rc = read_exact(ctx, fs_in, asset_copy_buf[0], chunk);
+        if (rc < 0) break;
+        while (written < chunk) {
+            int32_t put = ctx->fs->write(ctx, fs_out, asset_copy_buf[0] + written, chunk - written);
+            if (put < 0) { rc = put; break; }
+            if (put == 0 || (uint32_t)put > chunk - written) { rc = CANOPUS_SVC_ERR_IO; break; }
+            written += (uint32_t)put;
+        }
+        if (rc < 0) break;
+        left -= chunk;
+    }
+    if (!rc) {
+        int32_t tail = ctx->fs->read(ctx, fs_in, asset_copy_buf[0], 1u);
+        if (tail < 0) rc = tail;
+        else if (tail != 0) rc = CANOPUS_SVC_ERR_IO;
+    }
+    close_rc = ctx->fs->close(ctx, fs_out);
+    (void)ctx->fs->close(ctx, fs_in);
+    if (!rc && close_rc < 0) rc = close_rc;
+    if (!rc && use_tmp) rc = ctx->fs->rename(ctx, target, dst);
+    if (rc < 0 && use_tmp && ctx->fs->remove) (void)ctx->fs->remove(ctx, target);
+    return rc;
+}
+
+static int materialize_asset(enum rh_manager_asset id, const struct asset_record *asset) {
+    struct canopus_fs_stat st;
+    int rc;
+    int need_copy = 1;
+    rc = asset_context->fs->stat(asset_context, asset_cache_paths[id], &st);
+    if (rc == 0) {
+        if (st.is_dir) return CANOPUS_SVC_ERR_ISDIR;
+        if (st.size == asset->size) {
+            if (synced_assets & (1u << id)) {
+                need_copy = 0;
+            } else {
+                rc = files_equal(asset_context, asset_source_paths[id],
+                                 asset_cache_paths[id], asset->size);
+                if (rc < 0) return rc;
+                if (rc > 0) {
+                    synced_assets |= 1u << id;
+                    need_copy = 0;
+                }
+            }
+        }
+    } else if (rc != CANOPUS_SVC_ERR_NOTFOUND) {
+        return rc;
+    }
+    if (!need_copy) return 0;
+    rc = ensure_dir(asset_context, asset_root);
+    if (rc < 0) return rc;
+    rc = ensure_dir(asset_context, asset_cache_dir);
+    if (rc < 0) return rc;
+    rc = copy_asset(asset_context, asset_source_paths[id],
+                    asset_cache_paths[id], asset->size);
+    if (rc < 0) return rc;
+    synced_assets |= 1u << id;
+    return 0;
+}
+
+/* Package resources are extracted by the installer into the module resource
+ * store (or legacy module data root). Bind the data root and resolve each
+ * declared resource by name; when full FS hooks are available, materialize a
+ * real file under <data_root>/assets/ so firmware LVGL/launcher consumers that
+ * read paths directly without Supervisor FS redirection always find it. */
 int rh_manager_assets_install(const struct canopus_context_v1 *ctx) {
+    char next_root[CANOPUS_FS_PATH_MAX];
     uint32_t length, i;
     int rc;
     if (!ctx || ctx->struct_size < sizeof(*ctx) || !ctx->fs ||
         !ctx->fs->get_data_path || !ctx->fs->stat)
         return CANOPUS_SVC_ERR_UNSUPPORTED;
-    rc = ctx->fs->get_data_path(ctx, asset_root, sizeof(asset_root));
+    rc = ctx->fs->get_data_path(ctx, next_root, sizeof(next_root));
     if (rc < 0) return rc;
-    length = text_length(asset_root, sizeof(asset_root));
-    if (!length || length == sizeof(asset_root) || asset_root[0] != '/')
+    length = text_length(next_root, sizeof(next_root));
+    if (!length || length == sizeof(next_root) || next_root[0] != '/')
         return CANOPUS_SVC_ERR_ARGUMENT;
-    while (length > 1u && asset_root[length - 1u] == '/') asset_root[--length] = 0;
+    while (length > 1u && next_root[length - 1u] == '/') next_root[--length] = 0;
+    if (asset_context != ctx || !text_equal(asset_root, next_root)) {
+        synced_assets = 0;
+    }
+    for (i = 0; i <= length; i++) asset_root[i] = next_root[i];
+    rc = join_path(asset_cache_dir, asset_root, "assets");
+    if (rc) return rc;
+    rc = join_path(asset_cache_tmp, asset_cache_dir, ".asset.tmp");
+    if (rc) return rc;
     for (i = 0; i < RH_MANAGER_ASSET_COUNT; i++) {
-        rc = join_path(asset_paths[i], asset_root, asset_records[i].name);
+        rc = join_path(asset_source_paths[i], asset_root, asset_records[i].name);
         if (rc) return rc;
+        rc = join_path(asset_cache_paths[i], asset_cache_dir, asset_records[i].name);
+        if (rc) return rc;
+        asset_resolved_paths[i] = 0;
     }
     verified_assets = 0;
     asset_context = ctx;
     return 0;
 }
 
-/* Verify an installed package resource by exact byte length and hand back its
- * absolute path. The image itself is loaded lazily by the UI image node. */
+/* Verify an installed package resource by exact byte length and hand back a
+ * real absolute path usable by LVGL and the launcher. */
 int rh_manager_asset_ensure(enum rh_manager_asset id, const char **out_path) {
     const struct asset_record *asset;
     struct canopus_fs_stat stat;
@@ -68,19 +226,28 @@ int rh_manager_asset_ensure(enum rh_manager_asset id, const char **out_path) {
     if (!asset_context) return CANOPUS_SVC_ERR_STATE;
     asset = &asset_records[id];
     if (verified_assets & (1u << id)) {
-        *out_path = asset_paths[id];
+        *out_path = asset_resolved_paths[id];
         return 0;
     }
-    rc = asset_context->fs->stat(asset_context, asset_paths[id], &stat);
+    rc = asset_context->fs->stat(asset_context, asset_source_paths[id], &stat);
     if (rc < 0) return rc;
     if (stat.is_dir) return CANOPUS_SVC_ERR_ISDIR;
     if (stat.size != asset->size) return CANOPUS_SVC_ERR_IO;
+    if (asset_context->fs->open && asset_context->fs->read &&
+        asset_context->fs->write && asset_context->fs->close &&
+        asset_context->fs->mkdir) {
+        rc = materialize_asset(id, asset);
+        if (rc < 0) return rc;
+        asset_resolved_paths[id] = asset_cache_paths[id];
+    } else {
+        asset_resolved_paths[id] = asset_source_paths[id];
+    }
     verified_assets |= 1u << id;
-    *out_path = asset_paths[id];
+    *out_path = asset_resolved_paths[id];
     return 0;
 }
 
 const char *rh_manager_asset_path(enum rh_manager_asset id) {
     return (unsigned)id < RH_MANAGER_ASSET_COUNT && (verified_assets & (1u << id))
-        ? asset_paths[id] : 0;
+        ? asset_resolved_paths[id] : 0;
 }

@@ -77,7 +77,7 @@ static const struct canopus_fs_obj fs={.open=fs_open,.read=fs_read,.write=fs_wri
 static const struct canopus_mem_obj mem={.alloc=mem_alloc,.free=mem_free};
 static const struct canopus_connect_obj connect_api={.listen=connect_listen,.send=connect_send,.remote_listening=remote_listening};
 static const struct canopus_time_obj time_api={.timer_create=timer_create,.timer_start=timer_start,.timer_destroy=timer_destroy,.timer_set_background=timer_background};
-static struct canopus_services_v1 services;
+static struct canopus_services_v1 services={.struct_size=sizeof(services)};
 static const struct canopus_context_v1 ctx={.struct_size=sizeof(ctx),.services=&services,.fs=&fs,.mem=&mem,.connect=&connect_api,.time=&time_api};
 int rh_manager_ui_get_data(const struct canopus_context_v1 *c,struct rh_manager_data **out) {int rc=0;if(!catalog)rc=rh_manager_data_create(c,0,&catalog);if(!rc)*out=catalog;return rc;}
 int rh_manager_set_transfer_state(const struct rh_transfer_ui_state *s) {state=*s;return 0;}
