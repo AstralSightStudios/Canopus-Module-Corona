@@ -19,6 +19,8 @@ static struct rh_transfer_ui_state transfer;
 static rh_manager_state_listener listener;
 static void *listener_cookie;
 static uint32_t width=212,height=520,move_from,move_to,moves,selected,chooses,deletes,reloads,captured,released,largest_y,prepared,completed,failed_move;
+static uint32_t order_total=400,system_pos=0;
+static char excluded_id[65];
 static int close_count,fail_delete,fail_complete,reject_apply,data_pending,dense_metadata,fail_create,fail_refresh,delete_protected;
 /* Reload notice coverage: the card is the only surface for a reload result, so
  * the mock has to be able to fail each stage and to time a transaction out. */
@@ -192,7 +194,8 @@ const char *rh_manager_asset_path(enum rh_manager_asset a) {(void)a;return "/dat
 int rh_manager_data_create(const struct canopus_context_v1 *c,const struct rh_manager_data_hooks *h,struct rh_manager_data **out) {(void)c;(void)h;if(fail_create){*out=0;return -5;}*out=(struct rh_manager_data *)&context;return 0;}
 void rh_manager_data_destroy(struct rh_manager_data *d) {(void)d;}
 int rh_manager_data_refresh(struct rh_manager_data *d) {(void)d;refresh_count++;return fail_refresh?-5:data_pending?CANOPUS_SVC_ERR_BUSY:0;}
-uint32_t rh_manager_data_order_count(const struct rh_manager_data *d) {(void)d;return 400;}
+uint32_t rh_manager_data_order_count(const struct rh_manager_data *d) {(void)d;return order_total;}
+uint32_t rh_manager_data_system_index(const struct rh_manager_data *d) {(void)d;return system_pos;}
 int rh_manager_data_metadata(struct rh_manager_data *d,const char *id,struct rh_manager_metadata *out) {
     (void)d;memset(out,0,sizeof(*out));strcpy(out->id,id);strcpy(out->name,"测试主题");strcpy(out->author,"作者");strcpy(out->version,"1.2.0");strcpy(out->description,"这是一份原始主题简介");strcpy(out->targets,"测试设备");out->available=1;
     if(!strcmp(id,"theme1")) {memset(out->description,'d',1024);out->description[1024]=0;memset(out->targets,'t',2064);out->targets[2064]=0;}
@@ -200,7 +203,7 @@ int rh_manager_data_metadata(struct rh_manager_data *d,const char *id,struct rh_
     if(dense_metadata) {memset(out->name,'N',128);out->name[128]=0;memset(out->description,'D',1024);out->description[1024]=0;}
     return 0;
 }
-int rh_manager_data_order_get(struct rh_manager_data *d,uint32_t i,char id[65],struct rh_manager_metadata *out) {assert(i<400);if(!i)strcpy(id,"@system");else snprintf(id,65,"theme%u",i);return rh_manager_data_metadata(d,id,out);}
+int rh_manager_data_order_get(struct rh_manager_data *d,uint32_t i,char id[65],struct rh_manager_metadata *out) {assert(i<order_total);if(i==system_pos)strcpy(id,"@system");else snprintf(id,65,"theme%u",i==0?1u:i);return rh_manager_data_metadata(d,id,out);}
 int rh_manager_data_move(struct rh_manager_data *d,uint32_t from,uint32_t to) {(void)d;move_from=from;move_to=to;moves++;return failed_move?-5:0;}
 int rh_manager_data_mix_count(struct rh_manager_data *d,uint32_t *n) {(void)d;*n=400;return 0;}
 int rh_manager_data_mix_get(struct rh_manager_data *d,uint32_t i,struct rh_manager_mix_item *item) {(void)d;memset(item,0,sizeof(*item));if(!i){strcpy(item->key,"feature:launcher");strcpy(item->label,"启动器背景");item->feature=1;}else {snprintf(item->key,256,"/system/icons/icon%u.bin",i);strcpy(item->label,item->key);}strcpy(item->choice,selected?"theme1":"@default");strcpy(item->choice_name,selected?"测试主题":"默认");return 0;}
@@ -215,13 +218,20 @@ int rh_manager_data_option_get(struct rh_manager_data *d,const char *key,uint32_
     o->selected=selected==i;return 0;
 }
 int rh_manager_data_choose(struct rh_manager_data *d,const char *key,const char *choice) {(void)d;(void)key;chooses++;selected=!strcmp(choice,"@system")?1:0;return 0;}
-int rh_manager_data_prepare_apply(struct rh_manager_data *d,const char *dir) {(void)d;prepared++;if(fail_prepare) return -7;data_pending=1;assert(!strncmp(dir,"active/",7));return 0;}
+int rh_manager_data_prepare_apply_excluding(struct rh_manager_data *d,const char *dir,const char *exclude_id) {
+    (void)d;prepared++;excluded_id[0]=0;
+    if(exclude_id) strcpy(excluded_id,exclude_id);
+    if(fail_prepare) return -7;data_pending=1;assert(!strncmp(dir,"active/",7));return 0;
+}
+int rh_manager_data_prepare_apply(struct rh_manager_data *d,const char *dir) {return rh_manager_data_prepare_apply_excluding(d,dir,0);}
 int rh_manager_data_complete_apply(struct rh_manager_data *d,int success) {
     (void)d;data_pending=0;
     /* A watchdog rollback passes success=0 and must be accepted: it is the
        staged-transaction abort, not a second completion. */
     if(!success) {failed_complete++;return 0;}
-    completed++;return fail_complete?-5:0;
+    completed++;
+    if(!fail_complete && excluded_id[0]) delete_protected=0;
+    return fail_complete?-5:0;
 }
 int rh_manager_data_delete(struct rh_manager_data *d,const char *id) {(void)d;(void)id;deletes++;return fail_delete?-5:0;}
 int rh_manager_data_delete_check(struct rh_manager_data *d,const char *id) {(void)d;(void)id;return delete_protected?RH_MANAGER_ERR_ACTIVE:0;}
@@ -365,10 +375,35 @@ find_text("启动器背景");assert(refresh_count==reads);
     find_text("重载完成");timer_fire(2000);assert(!timer_live());
     activate_text("资源管理");assert_route(1);
     assert(active_ui->committed.nodes[find_text("系统样式")].event_id==0);
+    /* Themes below the @system divider are visually dimmed while remaining
+       operable for details and drag-to-enable. */
+    {uint32_t inactive=find_key(1001);
+     assert(active_ui->committed.nodes[inactive].flags&CANOPUS_UI_NODE_FLAG_ENABLED);
+     assert(active_ui->committed.styles[inactive].foreground==CANOPUS_UI_COLOR_DISABLED);
+     assert(active_ui->committed.styles[inactive].opacity==(width==432?0:550));}
+    /* A single-row (@system-only) list must not arm drag or capture pointers. */
+    {uint32_t before_cap=captured;
+     order_total=1;back();activate_text("资源管理");assert_route(1);
+     assert(!strcmp(active_ui->committed.strings+active_ui->committed.nodes[find_text("系统样式")].secondary_off,"暂无资源包"));
+     event(1000,CANOPUS_UI_EVENT_PRESS,80,50,50,0);event(1000,CANOPUS_UI_EVENT_LONG_PRESS,600,50,50,0);
+     assert(captured==before_cap && !timer_live_ms(40));
+     event(1000,CANOPUS_UI_EVENT_RELEASE,610,50,50,0);
+     order_total=400;back();activate_text("资源管理");assert_route(1);
+     assert(!strcmp(active_ui->committed.strings+active_ui->committed.nodes[find_text("系统样式")].secondary_off,"上方启用 · 下方停用"));}
     event(1000,CANOPUS_UI_EVENT_PRESS,100,50,50,0);event(1000,CANOPUS_UI_EVENT_LONG_PRESS,600,50,50,0);
     assert(captured==1 && timer_live_ms(40));
     event(1000,CANOPUS_UI_EVENT_MOVE,650,50,260,0);event(1000,CANOPUS_UI_EVENT_RELEASE,700,50,260,0);
     assert(moves==1 && move_from==0 && move_to==2 && released==1 && !timer_live_ms(40));
+    /* A saved reorder marks the home status card with the amber warning state
+       until a successful reload clears it (a failed reload preserves it). */
+    back();assert_route(0);find_text("等待重载");find_text("有修改未生效");
+    assert(active_ui->committed.visuals[find_key(20)].background_rgb==0xdf9725);
+    fail_prepare=1;tap(31,720);find_text("重载失败");timer_fire(3500);fail_prepare=0;
+    find_text("等待重载");assert(active_ui->committed.visuals[find_key(20)].background_rgb==0xdf9725);
+    tap(31,740);status.reload_result=0;listener(listener_cookie,1);pump();
+    find_text("重载完成");timer_fire(2000);find_text("正在工作");
+    assert(active_ui->committed.visuals[find_key(20)].background_rgb==0x1da362);
+    activate_text("资源管理");assert_route(1);
     event(10,CANOPUS_UI_EVENT_SCROLL,800,0,0,38000);assert(largest_y>32767);
     event(10,CANOPUS_UI_EVENT_SCROLL,801,0,0,0);
     /* Overscroll must not rebuild. The firmware drives the bounce itself; a
@@ -424,22 +459,42 @@ find_text("启动器背景");assert(refresh_count==reads);
         }
     }
     assert(bytes>=2064);
-    /* The delete action opens a confirmation page instead of arming a second
-       tap: a referenced package states why it cannot go and dims the action,
-       and only the confirmation page ever runs the delete. */
+    /* An active package offers automatic disable-reload-delete instead of a
+       dead-end disabled button. Back navigation locks while the disable reload
+       is in flight; reload failure or watchdog timeout aborts safely without
+       unlinking; reload completion chains directly into delete. */
     delete_protected=1;tap(31,20000);assert(deletes==0);assert_route(5);
-    visible_copy("正在使用中，无法删除");visible_copy("「混搭微调」中改回「默认」");
-    /* A referenced package keeps its action but disables it: the host draws no
-       disabled appearance on its own, so the page asks for the grey semantic
-       colour (opacity is unavailable on .043) and the runtime refuses the
-       dispatch through the cleared ENABLED flag. */
-    {uint32_t action=find_text("删除");
-     assert(!(active_ui->committed.nodes[action].flags&CANOPUS_UI_NODE_FLAG_ENABLED));
-     assert(active_ui->committed.styles[action].foreground==CANOPUS_UI_COLOR_DISABLED);
-     assert(active_ui->committed.styles[action].opacity==(width==432?0:500));
-     assert(active_ui->committed.styles[action].variant!=CANOPUS_UI_VARIANT_DESTRUCTIVE);}
-    back();assert_route(2);
-    delete_protected=0;tap(31,21000);assert(deletes==0);assert_route(5);
+    visible_copy("正在使用中。删除前将自动停用其配置并重载");
+    {uint32_t action=find_text("停用并删除");
+     assert(active_ui->committed.nodes[action].flags&CANOPUS_UI_NODE_FLAG_ENABLED);
+     assert(active_ui->committed.styles[action].opacity==0);
+     assert(active_ui->committed.styles[action].variant==CANOPUS_UI_VARIANT_DESTRUCTIVE);}
+    /* Reload failure leaves the package untouched and keeps the confirmation page. */
+    {uint32_t before_reloads=reloads;
+     activate_text("停用并删除");assert(reloads==before_reloads+1 && !strcmp(excluded_id,"theme1"));
+     assert(deletes==0 && timer_live_ms(5000));
+     assert(!(active_ui->committed.nodes[find_key(2)].flags&CANOPUS_UI_NODE_FLAG_HEADER_BACK));
+     {uint32_t waiting=find_text("正在停用…");
+      assert(!(active_ui->committed.nodes[waiting].flags&CANOPUS_UI_NODE_FLAG_ENABLED));
+      assert(active_ui->committed.styles[waiting].foreground==CANOPUS_UI_COLOR_DISABLED);
+      assert(active_ui->committed.styles[waiting].opacity==(width==432?0:500));}
+     host_back();assert_route(5);assert(!close_count);
+     status.reload_result=-7;listener(listener_cookie,1);pump();
+     assert(deletes==0 && !timer_live_ms(5000));assert_route(5);
+     visible_copy("停用重载失败，未删除资源包");
+     assert(active_ui->committed.nodes[find_key(2)].flags&CANOPUS_UI_NODE_FLAG_HEADER_BACK);}
+    /* Watchdog timeout also aborts without deleting. */
+    {int before_failed=failed_complete;
+     activate_text("停用并删除");assert(timer_live_ms(5000));
+     timer_fire(5000);assert(failed_complete==before_failed+1 && deletes==0);assert_route(5);
+     visible_copy("停用重载超时，未删除资源包");}
+    /* Successful disable reload chains straight into delete and returns to resources. */
+    activate_text("停用并删除");assert(timer_live_ms(5000));
+    status.reload_result=0;listener(listener_cookie,1);pump();
+    assert(deletes==1 && !timer_live_ms(5000));assert_route(1);
+    /* Re-open detail for an inactive package: ordinary 1-step delete needs no reload. */
+    event(1001,CANOPUS_UI_EVENT_ACTIVATE,20900,20,120,0);assert_route(2);
+    delete_protected=0;tap(31,21000);assert(deletes==1);assert_route(5);
     visible_copy("删除后，资源包文件与索引将一并移除");
     {uint32_t action=find_text("删除");
      assert(active_ui->committed.nodes[action].flags&CANOPUS_UI_NODE_FLAG_ENABLED);
@@ -447,9 +502,9 @@ find_text("启动器背景");assert(refresh_count==reads);
      assert(active_ui->committed.styles[action].variant==CANOPUS_UI_VARIANT_DESTRUCTIVE);}
     /* A refused transaction keeps the page and replaces the promise with the
        reason, so the action can be retried without leaving and coming back. */
-    fail_delete=1;activate_text("删除");assert(deletes==1);assert_route(5);
+    fail_delete=1;activate_text("删除");assert(deletes==2);assert_route(5);
     visible_copy("删除失败");
-    fail_delete=0;activate_text("删除");assert(deletes==2);assert_route(1);
+    fail_delete=0;activate_text("删除");assert(deletes==3);assert_route(1);
     /* 60 UTF-8 bytes are twenty CJK glyphs, which need multiple visual lines
        even though the previous byte threshold classified them as short. */
     event(1002,CANOPUS_UI_EVENT_ACTIVATE,22500,0,0,0);assert_route(2);
@@ -518,6 +573,10 @@ event(10,CANOPUS_UI_EVENT_SCROLL,0,0,0,208);
      assert(active_ui->committed.nodes[find_key(wkey+2)].flags&CANOPUS_UI_NODE_FLAG_SELECTED);
     }
     host_back();assert_route(3);assert(!close_count);assert(active_ui->committed.visuals[find_key(10)].scroll_y==208);back();
+    /* Picking a different mix choice also flags the home card as pending reload. */
+    assert_route(0);find_text("等待重载");
+    assert(active_ui->committed.visuals[find_key(20)].background_rgb==0xdf9725);
+    tap(31,23500);status.reload_result=0;listener(listener_cookie,1);pump();timer_fire(2000);find_text("正在工作");
     activate_text("资源管理");assert_route(1);
     s.remote_connected=1;s.phase=RH_XFER_PHASE_RECEIVING;s.percent=68;assert(!rh_manager_set_transfer_state(&s));pump();
     find_text("正在接收 · 68%");

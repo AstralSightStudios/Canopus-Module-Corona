@@ -855,4 +855,51 @@ static void test_empty_install_and_read_failures(void) {
     assert(!rh_manager_data_mix_get(d,5,&item)&&!strcmp(item.choice,"@default"));
     rh_manager_data_destroy(d);assert(!blocks&&!live_bytes);cleanup_dir(sandbox);
 }
-int main(void) {test_dangling_reference_install_recovery();test_journal_revision_already_consumed();test_recovery_old_generation_and_probe_errors();test_recovery_payload_probe_errors();test_journal_prior_state_validation();test_empty_install_and_read_failures();test_versioned_directory_cleanup();test_v2_config_and_overlay_cleanup();test_install_cancel_and_terminal_commit();test_damaged_hash_reinstall();test_incremental_install();test_incremental_abort_and_fault();test_incremental_recovery_budget();test_connect_cleanup_and_sync();test_connect_install_and_list();test_connect_install_recovery();test_connect_install_update_and_validation();test_stale_journal_and_deleted_package();test_connect_empty_list();test_core();test_apply_overlap();test_faults();test_installed_metadata();test_overlay();test_migration();test_migration_merge();test_migration_empty_native();test_migration_retry();test_migration_fresh_retry();test_migration_invalid_registry();test_256_rules();test_pointer_and_config_gc();test_overlong_concrete_path();test_failed_close_buffer_ownership();printf("native manager data: all checks passed (service cap128 blocks/256KiB; peak %u blocks, %u bytes)\n",peak_blocks,peak_bytes);return 0;}
+static void test_prepare_apply_excluding(void) {
+    struct rh_manager_data *d=0; char *text;
+    setup();
+    assert(!rh_manager_data_create(&ctx,0,&d));
+    assert(rh_manager_data_system_index(d)==2);
+    assert(!rh_manager_data_choose(d,"/resource/a/x.bin","alpha"));
+    assert(!rh_manager_data_choose(d,"feature:launcher","alpha"));
+    assert(!rh_manager_data_choose(d,"feature:calendar","alpha"));
+    assert(!rh_manager_data_prepare_apply(d,"active/49"));
+    fixture("active-config","active/49\n");
+    assert(!rh_manager_data_complete_apply(d,1));
+    assert(rh_manager_data_delete_check(d,"alpha")==RH_MANAGER_ERR_ACTIVE);
+    assert(rh_manager_data_prepare_apply_excluding(d,"active/50","../bad")==-22);
+    /* Compile a candidate generation excluding alpha without modifying disk
+       order or overrides. Beta (still above @system) takes over cleanly. */
+    assert(!rh_manager_data_prepare_apply_excluding(d,"active/50","alpha"));
+    text=read_fixture("active/50/mappings.tsv");
+    assert(strstr(text,"/resource/a/x.bin\tthemes/beta/x.bin\n"));
+    assert(!strstr(text,"alpha"));
+    free(text);
+    text=read_fixture("active/50/backgrounds.cfg");
+    assert(strstr(text,"launcher=blur\n"));
+    assert(!strstr(text,"alpha"));
+    free(text);
+    text=read_fixture("active/50/calendar.cfg");
+    assert(!strstr(text,"day\t"));
+    free(text);
+    /* On-disk overrides remain intact while reload is pending or failed. */
+    text=read_fixture("resource-overrides.json");
+    assert(strstr(text,"\"alpha\""));
+    free(text);
+    assert(!rh_manager_data_complete_apply(d,0));
+    assert(rh_manager_data_delete_check(d,"alpha")==RH_MANAGER_ERR_ACTIVE);
+    /* Once the excluding generation commits, alpha is no longer protected and
+       ordinary delete succeeds without bypassing any guard. */
+    assert(!rh_manager_data_prepare_apply_excluding(d,"active/51","alpha"));
+    fixture("active-config","active/51\n");
+    assert(!rh_manager_data_complete_apply(d,1));
+    assert(rh_manager_data_delete_check(d,"alpha")==0);
+    assert(!rh_manager_data_delete(d,"alpha"));
+    assert(rh_manager_data_order_count(d)==2);
+    assert(rh_manager_data_system_index(d)==1);
+    text=read_fixture("resource-overrides.json");
+    assert(!strstr(text,"\"alpha\""));
+    free(text);
+    rh_manager_data_destroy(d);assert(!blocks&&!live_bytes);cleanup_dir(sandbox);
+}
+int main(void) {test_prepare_apply_excluding();test_dangling_reference_install_recovery();test_journal_revision_already_consumed();test_recovery_old_generation_and_probe_errors();test_recovery_payload_probe_errors();test_journal_prior_state_validation();test_empty_install_and_read_failures();test_versioned_directory_cleanup();test_v2_config_and_overlay_cleanup();test_install_cancel_and_terminal_commit();test_damaged_hash_reinstall();test_incremental_install();test_incremental_abort_and_fault();test_incremental_recovery_budget();test_connect_cleanup_and_sync();test_connect_install_and_list();test_connect_install_recovery();test_connect_install_update_and_validation();test_stale_journal_and_deleted_package();test_connect_empty_list();test_core();test_apply_overlap();test_faults();test_installed_metadata();test_overlay();test_migration();test_migration_merge();test_migration_empty_native();test_migration_retry();test_migration_fresh_retry();test_migration_invalid_registry();test_256_rules();test_pointer_and_config_gc();test_overlong_concrete_path();test_failed_close_buffer_ownership();printf("native manager data: all checks passed (service cap128 blocks/256KiB; peak %u blocks, %u bytes)\n",peak_blocks,peak_bytes);return 0;}

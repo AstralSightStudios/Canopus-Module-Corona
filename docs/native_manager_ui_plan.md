@@ -145,6 +145,7 @@ struct rh_transfer_ui_state {
      | 状态 | 背景色 (`background_rgb`) | 主标题 (`#FFFFFF`) | 副标题文案 | 副标题预乘色 (`foreground_rgb`) | 右下角图标 |
      |---|---|---|---|---|---|
      | `running` | `0x1DA362` | `"正在工作"` | `"已加载{N}条规则"` | `0xC6E8D8` | `status-running.bin` |
+     | `running`（待重载） | `0xDF9725` | `"等待重载"` | `"有修改未生效"` | `0xF7E5C8` | `status-config-error.bin` |
      | `config_error` | `0xDF9725` | `"配置错误"` | `"模块已安装"` | `0xF7E5C8` | `status-config-error.bin` |
      | `unresponsive` | `0xDA593C` | `"模块异常"` | `"未检测到模块"` | `0xF6D5CE` | `status-unresponsive.bin` |
      | `unavailable` | `0x262626` | `"检测失败"` | `"请稍后重载"` | `0xBFBFBF` | 无 |
@@ -220,7 +221,8 @@ Band 11 (.155, 212x520)                  Band 10 Pro (.043, 336x480)
      - 短按（未进入拖拽）推入 `ROUTE_RESOURCE_DETAIL`。
    - **系统样式分界行 (`@system`)**：使用 `CANOPUS_UI_NODE_STATUS_ROW`（无右侧箭头）：
      - `label`：`"系统样式"`
-     - `detail`：`"设备内置样式 · 长按拖动排序"`
+     - `detail`：有主题包时显示 `"上方启用 · 下方停用"`，无主题包（仅 `@system` 一行）时显示 `"暂无资源包"` 且不触发长按拖拽。
+   - **停用区视觉区分**：位于 `@system` 下方的主题行保持可点击（进详情）与可长按拖拽，但通过 `CANOPUS_UI_COLOR_DISABLED` 前景色与（非 P65 目标）`style.opacity = 550` 弱化显示，与上方启用区清晰区分。
    - **空状态**：若无任何行，居中显示 `none.bin`（`205×152`）。
 3. **长按拖拽排序交互**：
    - 按下某行达到长按阈值（收到 `CANOPUS_UI_EVENT_LONG_PRESS`）时：
@@ -375,10 +377,10 @@ ROUTE_MIX_MATCH (Band 11)                ROUTE_MIX_MATCH_SELECT (Band 11)
 2. **顶部标题栏**：`NAVIGATION_HEADER`，`title = "删除资源"`，`show_back = 1`。
 3. **内容**：
    - `STATUS_ROW`（`title = "主题包"`，副标题 `manifest.name`，缺省回退 `themeId`），宽 `row_width`，高 `96`，`y = 0`。
-   - 说明段 `TEXT`（20px，最多 4 行，自 `y = 110` 起）：普通态 `"删除后，资源包文件与索引将一并移除，且无法恢复。"`（`0xC5CBD5`）；受保护态 `"正在使用中，无法删除。请先在「混搭微调」中改回「默认」。"`（`0xDA593C`）；预检遇到临时错误（目录忙、索引暂不可读）时改为 `"无法确认该资源包的使用状态，删除可能失败。"` 并保留按钮；事务失败态填 `rh_manager_data_error()`，缺省 `"删除失败，请稍后重试。"`。
+   - 说明段 `TEXT`（20px，最多 4 行，自 `y = 110` 起）：普通态 `"删除后，资源包文件与索引将一并移除，且无法恢复。"`（`0xC5CBD5`）；正在使用态 `"正在使用中。删除前将自动停用其配置并重载，且无法恢复。"`（`0xC5CBD5`）；等待停用重载态 `"正在停用相关配置并重载，请稍候…"`；预检遇到临时错误（目录忙、索引暂不可读）时改为 `"无法确认该资源包的使用状态，删除可能失败。"` 并保留按钮；事务或停用重载失败态显示原因并留在确认页。
    - 确认动作是 `ACTION_ROW`（宽 `row_width`，高 `96`，`y = content_height - 106`），不是详情页那张 `del*.bin` 位图按钮；位图涂不上前景色，也撑不起置灰态。
-4. **受保护判定**：进入页面即调只读的 `rh_manager_data_delete_check()`；`RH_MANAGER_ERR_ACTIVE` 表示该 `themeId` 仍被 `mappings.tsv`、`resource-active-generations.json` 的 `protectedThemes` 或 `calendar.cfg` 引用。判断结果只做展示，删除事务在自己的保护区里重新校验。
-5. **禁用态**：正常态 `variant = CANOPUS_UI_VARIANT_DESTRUCTIVE`（host 把标题映射成 `COLOR_DANGER = 0xFF5C5C`）；被引用时 `enabled = 0` + `foreground = CANOPUS_UI_COLOR_DISABLED`（`0x666666`）+ `style.opacity = 500`。
+4. **受保护判定与自动停用重载删除**：进入页面即调只读的 `rh_manager_data_delete_check()`；`RH_MANAGER_ERR_ACTIVE` 表示该 `themeId` 仍被 `mappings.tsv`、`resource-active-generations.json` 的 `protectedThemes` 或 `calendar.cfg` 引用。确认页不再死锁置灰，而是展示红色 `"停用并删除"` 动作：点击后调用 `rh_manager_data_prepare_apply_excluding(..., id)` 在内存中临时排除该包（不提前改动磁盘排序与混搭）、发布新代次并等待重载完成；等待期间隐藏返回头并拦截返回手势，由 `5000ms` 看门狗兜底。重载成功并完成 `complete_apply(1)` 释放缓存/字体/保护记录后，自动衔接 `rh_manager_data_delete()` 完成删除并回到资源管理页；若重载失败或超时则中止删除、保留磁盘配置并展示原因。
+5. **禁用态**：正常态与正在使用态均为 `variant = CANOPUS_UI_VARIANT_DESTRUCTIVE`（host 把标题映射成 `COLOR_DANGER = 0xFF5C5C`）；仅在等待停用重载进行中（或模块繁忙）时置为 `enabled = 0` + `foreground = CANOPUS_UI_COLOR_DISABLED`（`0x666666`）+（非 P65 目标）`style.opacity = 500`。
    - 透明度依赖目标绑定 `FW_UI_STYLE_OPA`，否则 `host_validate` 以 `CANOPUS_UI_ERR_UNSUPPORTED` 拒绝整次提交。三个出货目标现已全部具备：`.155`、`.179` 由 Band11 生成器输出，`.043` 由 `tools/canopus-core/src/target_config.rs` 的 `.043` 分支输出，证据为 `EVID-UI-1043-OPACITY-001`（固件 style prop 95 的 setter 与渲染乘法读取均为静态取证）。
    - `enabled = 0` 只拦事件（runtime 返回 `CANOPUS_UI_ERR_DISABLED`），外观必须自己写；`action_row` 拒绝 `event_id = 0`，所以保留 `EV_DELETE` 作为防御，处理器再兜一次 `RH_MANAGER_ERR_ACTIVE` 判断。
    - `style.opacity = 0` 表示继承，显式全透明需要同时置 `CANOPUS_UI_VISUAL_FLAG_OPACITY`；这里用非零值，不必置位。

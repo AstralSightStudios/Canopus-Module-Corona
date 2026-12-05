@@ -49,6 +49,7 @@ void rh_manager_data_destroy(struct rh_manager_data *);
 int rh_manager_data_refresh(struct rh_manager_data *);
 const char *rh_manager_data_root(const struct rh_manager_data *);
 uint32_t rh_manager_data_order_count(const struct rh_manager_data *);
+uint32_t rh_manager_data_system_index(const struct rh_manager_data *);
 int rh_manager_data_order_get(struct rh_manager_data *, uint32_t index,
                               char id[65], struct rh_manager_metadata *);
 /* Reads installed display metadata without compiling mapping/calendar rules.
@@ -75,6 +76,12 @@ int rh_manager_data_choose(struct rh_manager_data *, const char *key, const char
  * transaction and then calls complete_apply. Until then old AND new package
  * references remain protected. Never implies refresh has completed. */
 int rh_manager_data_prepare_apply(struct rh_manager_data *, const char *config_dir);
+/* Same as prepare_apply, but compiles the candidate generation as if
+ * exclude_id were inactive (below @system and any override/feature referencing
+ * it reverted to @default) without mutating on-disk order or overrides. */
+int rh_manager_data_prepare_apply_excluding(struct rh_manager_data *,
+                                            const char *config_dir,
+                                            const char *exclude_id);
 /* Success requires active-config still names the exact pending generation.
  * Then retires old canonical config trios and old overlay bytes. FS v2 also
  * removes drained directories; FS v1 retains empty shells. Invalid/changed

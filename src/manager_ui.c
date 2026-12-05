@@ -33,11 +33,12 @@ static struct {
     uint32_t route, bound_route, width, height, content_height, row_width;
     int32_t scroll[ROUTES];
     uint32_t generation, reload_generation, subscribed, opened, wide, busy, render_failed;
-    uint32_t mix_index, count, shown;
+    uint32_t mix_index, count, shown, system_index;
     /* Reload result shown in the home status card, plus its dwell timer and the
        watchdog that gives the action back when a generation never reports. */
     uint32_t notice, notice_changed;
     int32_t notice_code, notice_timer, reload_timer;
+    uint8_t pending_reload, delete_reloading;
     /* Content span the committed tree actually builds. While the whole viewport
        stays inside it the tree is reusable, so a scroll sample costs no rebuild. */
     int32_t window_from, window_to, window_total, viewport;
@@ -50,7 +51,7 @@ static struct {
     /* delete_blocked mirrors rh_manager_data_delete_check for the confirmation
        page; confirm_error carries the reason a confirm attempt still failed. */
     int32_t delete_blocked;
-    char confirm_error[96];
+    char delete_target[65], confirm_error[96];
 } U = { .notice_timer=-1, .reload_timer=-1, .edge_timer=-1, .hold_timer=-1 };
 #ifdef RH_MANAGER_UI_TEST
 /* Compiled only into the emulator acceptance artifact. A long hold enters
@@ -233,7 +234,7 @@ int rh_manager_ui_get_data(const struct canopus_context_v1 *ctx,struct rh_manage
 }
 void rh_manager_ui_reset_data(void) {
     if(U.data)rh_manager_data_destroy(U.data);
-    U.data=0;U.count=0;
+    U.data=0;U.count=0;U.system_index=0;U.pending_reload=0;U.delete_reloading=0;U.delete_target[0]=0;
 }
 static int load_route(uint32_t route,int refresh) {
     int rc=0; U.error[0]=0;
@@ -248,7 +249,10 @@ static int load_route(uint32_t route,int refresh) {
         if(!rc) {U.delete_blocked=rh_manager_data_delete_check(U.data,U.detail_id);U.confirm_error[0]=0;}
     }
     if(!rc && route==CANCEL) U.confirm_error[0]=0;
-    if(!rc && route==RESOURCES) U.count=rh_manager_data_order_count(U.data);
+    if(!rc && route==RESOURCES) {
+        U.count=rh_manager_data_order_count(U.data);
+        U.system_index=rh_manager_data_system_index(U.data);
+    }
     if(!rc && route==MIX) rc=rh_manager_data_mix_count(U.data,&U.count);
     if(!rc && route==SELECT) rc=rh_manager_data_option_count(U.data,U.mix_key,&U.count);
     if(rc) set_error((route==DETAIL||route==DELETE)?"无法读取资源包信息":"读取资源包失败，请返回后重试。");
@@ -287,10 +291,13 @@ static int navigate(uint32_t route,int refresh) {
 static int build_home(struct canopus_ui_tree_v1 *t) {
     const char *title,*subtitle; char count[48]; uint32_t color,fg;
     int state=U.status.state, cardw=U.wide?324:204;
+    int pending_warn=!U.busy && U.notice==RH_NOTICE_NONE && state==RH_MGR_STATE_RUNNING && U.pending_reload;
     /* The decoration answers "which module state". A transient reload notice
        keeps its own state's illustration instead of claiming a new one, so a
-       failed reload never looks like a crashed module. */
-    enum rh_manager_asset asset=state==RH_MGR_STATE_CONFIG_ERROR?RH_MANAGER_ASSET_STATUS_CONFIG_ERROR:
+       failed reload never looks like a crashed module. Unapplied local edits
+       reuse the warm warning card and exclamation badge so the need to reload
+       is visible at a glance. */
+    enum rh_manager_asset asset=(state==RH_MGR_STATE_CONFIG_ERROR || pending_warn)?RH_MANAGER_ASSET_STATUS_CONFIG_ERROR:
         state==RH_MGR_STATE_UNRESPONSIVE?RH_MANAGER_ASSET_STATUS_UNRESPONSIVE:
         RH_MANAGER_ASSET_STATUS_RUNNING;
     uint16_t subfont;
@@ -318,8 +325,12 @@ static int build_home(struct canopus_ui_tree_v1 *t) {
             }
         }
     } else if(state==RH_MGR_STATE_RUNNING) {
-        uint32_t n;copy(count,sizeof(count),"已加载");n=len(count);n+=number(count+n,U.status.active_rules);copy(count+n,sizeof(count)-n,"条规则");
-        title="正在工作";subtitle=count;color=0x1da362;fg=0xc6e8d8;subfont=U.wide?24:17;
+        if(U.pending_reload) {
+            title="等待重载";subtitle="有修改未生效";color=0xdf9725;fg=0xf7e5c8;subfont=U.wide?24:21;
+        } else {
+            uint32_t n;copy(count,sizeof(count),"已加载");n=len(count);n+=number(count+n,U.status.active_rules);copy(count+n,sizeof(count)-n,"条规则");
+            title="正在工作";subtitle=count;color=0x1da362;fg=0xc6e8d8;subfont=U.wide?24:17;
+        }
     } else if(state==RH_MGR_STATE_CONFIG_ERROR) {
         title="配置错误";subtitle="模块已安装";color=0xdf9725;fg=0xf7e5c8;subfont=U.wide?26:24;
     } else if(state==RH_MGR_STATE_UNRESPONSIVE) {
@@ -382,7 +393,7 @@ static int build_resource_row(struct canopus_ui_tree_v1 *t,uint32_t i) {
     char id[65],detail[1300],detail_preview[129];uint32_t n=0;int rc;
     rc=rh_manager_data_order_get(U.data,i,id,&U.metadata);if(rc) return rc;
     if(equal(id,RH_MANAGER_SYSTEM)) {
-        TRY(row(t,KEY_ROW+i,"系统样式","设备内置样式 · 长按拖动排序",0));
+        TRY(row(t,KEY_ROW+i,"系统样式",U.count>1?"上方启用 · 下方停用":"暂无资源包",0));
         /* STATUS_ROW's zero event id still receives native pointer events.
            Match its stable key for drag; short activation remains disabled. */
     } else {
@@ -408,6 +419,13 @@ static int build_resource_row(struct canopus_ui_tree_v1 *t,uint32_t i) {
         v.flags=CANOPUS_UI_VISUAL_FLAG_ABSOLUTE|CANOPUS_UI_VISUAL_FLAG_BACKGROUND_RGB;
         v.x=(int16_t)((U.width-U.row_width)/2);v.background_rgb=0x444444;
         TRY(U.ctx->ui->node_set_visual(t,KEY_ROW+i,&v));
+    } else if(i>U.system_index) {
+        /* Themes below the @system divider are inactive by priority: dim them
+           while keeping detail navigation and drag-to-enable operable. */
+        struct canopus_ui_style_v1 s=CANOPUS_UI_STYLE_DEFAULT;
+        s.foreground=CANOPUS_UI_COLOR_DISABLED;
+        if(U.width!=432) s.opacity=550;
+        TRY(U.ctx->ui->node_set_style(t,KEY_ROW+i,&s));
     }
     return 0;
 }
@@ -732,7 +750,7 @@ static int render(void) {
      * no back affordance there and leave the exit to the system back gesture,
      * which draws the page-out transition. A header back would close the page
      * from inside its own callback and cost that transition. */
-    struct canopus_ui_navigation_header_props_v1 h={sizeof(h),title,len(title),"",0,EV_BACK,U.route!=INDEX,0,0};
+    struct canopus_ui_navigation_header_props_v1 h={sizeof(h),title,len(title),"",0,EV_BACK,U.route!=INDEX && !U.delete_reloading,0,0};
     if(!U.opened || !U.ui) return 0;
     rc=U.ctx->ui->tree_begin(U.ui,&t);
     if(rc) {
@@ -803,7 +821,7 @@ static void edge_tick(const struct canopus_context_v1 *ctx,int32_t timer,void *c
     }
 }
 static int begin_drag(void) {
-    int rc;if(U.busy || !U.pressed || U.moved || U.drag || U.route!=RESOURCES || U.press_id<EV_ORDER || U.press_id>=EV_MIX_ITEM) return 0;
+    int rc;if(U.busy || !U.pressed || U.moved || U.drag || U.route!=RESOURCES || U.count<=1 || U.press_id<EV_ORDER || U.press_id>=EV_MIX_ITEM) return 0;
     clear_hold();U.drag_from=U.press_id-EV_ORDER;
     if(U.drag_from>=U.count) return CANOPUS_UI_ERR_ARGUMENT;
     rc=U.ctx->ui->control(U.ui,U.generation,U.press_key,CANOPUS_UI_CONTROL_CAPTURE,0,0,0);if(rc) return rc;
@@ -820,6 +838,9 @@ static void hold_tick(const struct canopus_context_v1 *ctx,int32_t timer,void *c
     clear_hold();(void)begin_drag();
 }
 static int back(void) {
+    /* Hold the confirmation route while an automatic disable-reload-delete
+     * transaction is waiting on the module so the user never leaves mid-delete. */
+    if(U.delete_reloading) return 0;
     /* The root page is the app: never close it from inside its own callback, or
      * the firmware sees descriptor +104 consumed and skips its page-out
      * transition. Declining lets the stock handler finish the app with the
@@ -856,7 +877,11 @@ static void reload_timeout(const struct canopus_context_v1 *ctx,int32_t timer,vo
        this here is what keeps the button from greying out for good. */
     (void)rh_manager_data_complete_apply(U.data,0);U.busy=0;
     (void)rh_manager_data_refresh(U.data);
-    notice_set(RH_NOTICE_TIMEOUT,0,0);
+    if(U.delete_reloading) {
+        U.delete_reloading=0;
+        U.delete_blocked=rh_manager_data_delete_check(U.data,U.detail_id);
+        copy(U.confirm_error,sizeof(U.confirm_error),"停用重载超时，未删除资源包，请稍后重试。");
+    } else notice_set(RH_NOTICE_TIMEOUT,0,0);
     rh_module_get_status_snapshot(&U.status);(void)render();
 }
 static void reload_watchdog(void) {
@@ -905,21 +930,27 @@ static int confirm_action(struct canopus_ui_tree_v1 *t,int32_t y,uint8_t enabled
     return U.ctx->ui->node_set_style(t,KEY_ACTION,&s);
 }
 static int build_confirm(struct canopus_ui_tree_v1 *t) {
-    static const char *const blocked_text="正在使用中，无法删除。请先在「混搭微调」中改回「默认」。";
+    static const char *const active_text="正在使用中。删除前将自动停用其配置并重载，且无法恢复。";
     const char *name=U.metadata.name[0]?U.metadata.name:U.detail_id;
     const char *message="删除后，资源包文件与索引将一并移除，且无法恢复。";
+    const char *label="删除",*detail="删除后无法恢复";
     uint32_t color=0xc5cbd5;
-    uint8_t enabled;
-    if(U.delete_blocked) {message=U.delete_blocked==RH_MANAGER_ERR_ACTIVE?blocked_text:"无法确认该资源包的使用状态，删除可能失败。";color=0xda593c;}
-    else if(U.confirm_error[0]) {message=U.confirm_error;color=0xda593c;}
+    uint8_t enabled=(uint8_t)(!U.busy && !U.delete_reloading);
+    if(U.delete_reloading) {
+        message="正在停用相关配置并重载，请稍候…";
+        label="正在停用…";detail="等待重载完成";
+    } else if(U.confirm_error[0]) {
+        message=U.confirm_error;color=0xda593c;
+        if(U.delete_blocked==RH_MANAGER_ERR_ACTIVE) {label="停用并删除";detail="自动重载后删除";}
+    } else if(U.delete_blocked==RH_MANAGER_ERR_ACTIVE) {
+        message=active_text;label="停用并删除";detail="自动重载后删除";
+    } else if(U.delete_blocked) {
+        message="无法确认该资源包的使用状态，删除可能失败。";color=0xda593c;
+    }
     TRY(row(t,KEY_ROW,"主题包",name,0));
     TRY(box(t,KEY_ROW,(int)U.row_width,96,((int)U.width-(int)U.row_width)/2,0,0,0,-1,0));
     TRY(wrap_lines(t,KEY_ROW+2,message,110,20,color,4));
-    /* Only a live reference is a permanent refusal. Any other preflight error
-       (a busy catalog, a stale index) keeps the action so it can be retried. */
-    enabled=U.delete_blocked!=RH_MANAGER_ERR_ACTIVE;
-    return confirm_action(t,(int32_t)U.content_height-106,enabled,
-                          "删除",enabled?"删除后无法恢复":"当前不可用",EV_DELETE);
+    return confirm_action(t,(int32_t)U.content_height-106,enabled,label,detail,EV_DELETE);
 }
 /* Canceling a transfer mirrors the remote CANCEL op: the staged install intent
    is revoked first, so a package whose registry already committed stays
@@ -958,25 +989,48 @@ static int cancel_transfer_confirm(void) {
         copy(U.confirm_error,sizeof(U.confirm_error),"取消失败，请稍后重试。");
     return render();
 }
+static int start_delete_reload(void) {
+    int rc;char dir[32];
+    U.confirm_error[0]=0;notice_clear();
+    rc=next_config_dir(dir);
+    if(!rc) rc=ensure_data();
+    if(!rc) rc=rh_manager_data_refresh(U.data);
+    if(rc) {copy(U.confirm_error,sizeof(U.confirm_error),"读取资源失败，请稍后重试。");return render();}
+    rc=rh_manager_data_prepare_apply_excluding(U.data,dir,U.detail_id);
+    if(rc) {
+        const char *reason=U.data?rh_manager_data_error(U.data):0;
+        copy(U.confirm_error,sizeof(U.confirm_error),reason&&*reason?reason:"生成停用配置失败，请重试。");
+        return render();
+    }
+    U.busy=1;U.delete_reloading=1;copy(U.delete_target,sizeof(U.delete_target),U.detail_id);
+    rc=rh_module_request_reload_from(U.reload_generation,dir);
+    if(rc) {
+        (void)rh_manager_data_complete_apply(U.data,0);U.busy=0;U.delete_reloading=0;
+        copy(U.confirm_error,sizeof(U.confirm_error),"触发停用重载失败，请稍后重试。");
+    } else reload_watchdog();
+    rh_module_get_status_snapshot(&U.status);return render();
+}
 static int delete_confirm(void) {
     int rc;
-    /* Advisory preflight answered at page load; the transaction re-checks under
-       its own guard, so a stale answer only costs a refused confirm. */
-    if(U.busy || U.delete_blocked==RH_MANAGER_ERR_ACTIVE) return 0;
+    if(U.busy || U.delete_reloading) return 0;
+    /* Active packages disable themselves through the ordinary reload pipeline
+       first so caches, fonts and protection records retire before unlink. */
+    if(U.delete_blocked==RH_MANAGER_ERR_ACTIVE) return start_delete_reload();
     U.busy=1;rc=rh_manager_data_delete(U.data,U.detail_id);U.busy=0;
     /* The disappearing entry is the success signal. A refusal keeps the page so
        the reason stays readable and the action can be retried. */
     if(!rc) return navigate(RESOURCES,1);
-    if(rc==RH_MANAGER_ERR_ACTIVE)
-        copy(U.confirm_error,sizeof(U.confirm_error),"正在使用中，无法删除。请先在「混搭微调」中改回「默认」。");
-    else if(rc==RH_MANAGER_ERR_INVALID)
+    if(rc==RH_MANAGER_ERR_ACTIVE) {
+        U.delete_blocked=RH_MANAGER_ERR_ACTIVE;
+        copy(U.confirm_error,sizeof(U.confirm_error),"资源包正在使用中，请点下方停用并删除。");
+    } else if(rc==RH_MANAGER_ERR_INVALID)
         copy(U.confirm_error,sizeof(U.confirm_error),"资源包索引损坏，删除失败。");
     else {const char *reason=U.data?rh_manager_data_error(U.data):0;
         copy(U.confirm_error,sizeof(U.confirm_error),reason&&*reason?reason:"删除失败，请稍后重试。");}
     return render();
 }
 static int choose_option(uint32_t index) {
-    struct rh_manager_option option;
+    struct rh_manager_option option;int rc;
     if(U.busy) return 0;
 #ifdef RH_MANAGER_UI_TEST
     probe_state.pick++;
@@ -984,7 +1038,8 @@ static int choose_option(uint32_t index) {
     TRY(rh_manager_data_option_get(U.data,U.mix_key,index,&option));
     /* A failed save used to be a toast; the page keeps the old selection and
        reports nothing while no non-blocking notice surface exists. */
-    (void)rh_manager_data_choose(U.data,U.mix_key,option.id);
+    rc=rh_manager_data_choose(U.data,U.mix_key,option.id);
+    if(!rc && !option.selected) U.pending_reload=1;
     return render();
 }
 static int on_event(const struct canopus_context_v1 *ctx,struct canopus_ui_context_v1 *ui,
@@ -1048,7 +1103,7 @@ static int on_event(const struct canopus_context_v1 *ctx,struct canopus_ui_conte
         U.pressed=1;U.suppressed=0;U.press_id=event;U.press_key=e->key;U.press_time=e->time_ms;U.start_x=e->x;U.start_y=U.last_y=e->y;
         U.start_scroll=U.scroll[U.route];U.moved=0;
         clear_hold();
-        if(U.route==RESOURCES && event>=EV_ORDER && event<EV_MIX_ITEM) {
+        if(U.route==RESOURCES && U.count>1 && event>=EV_ORDER && event<EV_MIX_ITEM) {
             U.hold_timer=U.ctx->time->timer_create(U.ctx,450,0,hold_tick,0);
             if(U.hold_timer>=0 && U.ctx->time->timer_start(U.ctx,U.hold_timer)<0) clear_hold();
         }
@@ -1068,7 +1123,10 @@ static int on_event(const struct canopus_context_v1 *ctx,struct canopus_ui_conte
 #ifdef RH_MANAGER_UI_TEST
             probe_state.drag++;
 #endif
-            (void)rh_manager_data_move(U.data,from,to);
+            if(from!=to && !rh_manager_data_move(U.data,from,to)) {
+                U.system_index=rh_manager_data_system_index(U.data);
+                U.pending_reload=1;
+            }
             return render();
         }
         U.pressed=0;
@@ -1119,18 +1177,44 @@ static void posted(const struct canopus_context_v1 *ctx,void *cookie) {
     uint8_t prior=U.transfer.phase;(void)ctx;(void)cookie;
     rh_module_get_status_snapshot(&U.status);rh_manager_get_transfer_state(&U.transfer);
     if(U.busy && U.status.reload_generation==U.reload_generation && U.status.reload_result!=1) {
-        int success=U.status.reload_result==0;
-        int completion;reload_timer_stop();
+        int success=U.status.reload_result==0,was_delete=U.delete_reloading;
+        int completion;U.delete_reloading=0;reload_timer_stop();
         completion=rh_manager_data_complete_apply(U.data,success);U.busy=0;
-        /* Success with a failed protection record is its own kind: the refresh
-           did work, so the card must not claim a reload failure. */
-        if(!success) notice_set(RH_NOTICE_MODULE_FAILED,0,U.status.reload_result);
-        else if(completion) notice_set(RH_NOTICE_PROTECT_FAILED,0,completion);
-        else notice_set(RH_NOTICE_DONE,U.status.last_changed,0);
-        if(U.opened && U.route!=INDEX) (void)load_route(U.route,1);
+        if(success) U.pending_reload=0;
+        if(was_delete) {
+            if(!success) {
+                copy(U.confirm_error,sizeof(U.confirm_error),"停用重载失败，未删除资源包，请重试或重启后再删。");
+                U.delete_blocked=rh_manager_data_delete_check(U.data,U.detail_id);
+            } else if(completion) {
+                copy(U.confirm_error,sizeof(U.confirm_error),"重载完成但保护记录未更新，请稍后重试删除。");
+                U.delete_blocked=rh_manager_data_delete_check(U.data,U.detail_id);
+            } else if(U.opened && U.route==DELETE) {
+                int drc;U.busy=1;drc=rh_manager_data_delete(U.data,U.delete_target);U.busy=0;
+                if(!drc) {
+                    if(!navigate(RESOURCES,1)) return;
+                } else {
+                    const char *reason=U.data?rh_manager_data_error(U.data):0;
+                    U.pending_reload=1;
+                    U.delete_blocked=rh_manager_data_delete_check(U.data,U.detail_id);
+                    copy(U.confirm_error,sizeof(U.confirm_error),reason&&*reason?reason:"已停用重载，但删除失败，请重试。");
+                }
+            } else {
+                /* Live config already dropped the package while the page was
+                   closed; keep pending_reload so on-disk order stays flagged. */
+                U.pending_reload=1;
+            }
+        } else {
+            /* Success with a failed protection record is its own kind: the refresh
+               did work, so the card must not claim a reload failure. */
+            if(!success) notice_set(RH_NOTICE_MODULE_FAILED,0,U.status.reload_result);
+            else if(completion) notice_set(RH_NOTICE_PROTECT_FAILED,0,completion);
+            else notice_set(RH_NOTICE_DONE,U.status.last_changed,0);
+            if(U.opened && U.route!=INDEX) (void)load_route(U.route,1);
+        }
     }
     if(prior!=U.transfer.phase) {
         U.banner_hidden=0;
+        if(U.transfer.phase==RH_XFER_PHASE_INSTALLED) U.pending_reload=1;
         if(U.opened && U.transfer.phase==RH_XFER_PHASE_INSTALLED && U.route==RESOURCES)
             (void)load_route(RESOURCES,1);
     }
@@ -1170,7 +1254,7 @@ static void on_pause(const struct canopus_context_v1 *ctx,uint32_t route,void *c
 }
 static int on_back(const struct canopus_context_v1 *ctx,struct canopus_ui_context_v1 *ui,void *cookie) {
     (void)ctx;(void)ui;(void)cookie;
-    if(!U.ui) return 0;
+    if(!U.ui || U.delete_reloading) return 0;
     if(U.route==INDEX) return 1;
     /* The host interprets every nonzero result as permission to close the app.
      * An internal pop owns this event even if its replacement tree fails. */
@@ -1178,7 +1262,7 @@ static int on_back(const struct canopus_context_v1 *ctx,struct canopus_ui_contex
 }
 static void on_close(const struct canopus_context_v1 *ctx,void *cookie) {
     (void)ctx;(void)cookie;cancel_gesture();reload_timer_stop();notice_timer_stop();
-    U.notice=RH_NOTICE_NONE;U.opened=0;U.ui=0;
+    U.notice=RH_NOTICE_NONE;if(!U.busy) U.delete_reloading=0;U.opened=0;U.ui=0;
 }
 /* One firmware page per route, so a route change is a stock push/pop. A
  * backend without ctx->ui->route ignores page_count and replaces the tree in

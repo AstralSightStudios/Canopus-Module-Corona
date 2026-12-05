@@ -44,6 +44,7 @@ struct rh_manager_data {
     uint32_t revision;
     const char *validation_base; /* Owner-only staging override during validation. */
     const char *validation_target; /* Final path length, even before directory rename. */
+    const char *exclude_id; /* Owner-only transient exclusion during prepare_apply. */
     uint32_t count, order_count;
     struct path_item *paths;
     uint32_t path_count;
@@ -802,6 +803,12 @@ void rh_manager_data_destroy(struct rh_manager_data *d) {
 const char *rh_manager_data_root(const struct rh_manager_data *d) { return d ? d->root:""; }
 const char *rh_manager_data_error(const struct rh_manager_data *d) { return d && d->error ? d->error:""; }
 uint32_t rh_manager_data_order_count(const struct rh_manager_data *d) { return d ? d->order_count:0; }
+uint32_t rh_manager_data_system_index(const struct rh_manager_data *d) {
+    uint32_t i;
+    if(!d) return 0;
+    for(i=0;i<d->order_count;i++) if(equal(d->order[i],RH_MANAGER_SYSTEM)) return i;
+    return d->order_count;
+}
 int rh_manager_data_metadata(struct rh_manager_data *d,const char *id,struct rh_manager_metadata *out) {
     struct pack p; int rc; if(!d||!id||!out||find_id(d->ids,d->count,id)<0) return -22;
     zero(out,sizeof(*out)); put(out->id,sizeof(out->id),id); put(out->name,sizeof(out->name),id);
@@ -955,10 +962,11 @@ static int theme_available(struct rh_manager_data *d,const char *key,const char 
     return 0;
 }
 static const char *stored_choice(struct rh_manager_data *d,const char *key) {
-    int feature=feature_index(key); uint32_t i;
-    if(feature>=0) return d->features[feature] ? d->features[feature]:RH_MANAGER_DEFAULT;
-    for(i=0;i<d->override_count;i++) if(equal(d->overrides[i].key,key)) return d->overrides[i].choice;
-    return RH_MANAGER_DEFAULT;
+    int feature=feature_index(key); uint32_t i; const char *choice=RH_MANAGER_DEFAULT;
+    if(feature>=0) choice=d->features[feature] ? d->features[feature]:RH_MANAGER_DEFAULT;
+    else for(i=0;i<d->override_count;i++) if(equal(d->overrides[i].key,key)) { choice=d->overrides[i].choice; break; }
+    if(d->exclude_id && equal(choice,d->exclude_id)) return RH_MANAGER_DEFAULT;
+    return choice;
 }
 static int resolve_choice(struct rh_manager_data *d,const char *key,char choice[65]) {
     const char *s=stored_choice(d,key); int feature=feature_index(key),rc;
@@ -1025,6 +1033,7 @@ static int winner_for(struct rh_manager_data *d,const char *key,char id[65]) {
     uint32_t i; int rc; id[0]=0;
     for(i=0;i<d->order_count;i++) {
         if(equal(d->order[i],RH_MANAGER_SYSTEM)) break;
+        if(d->exclude_id && equal(d->order[i],d->exclude_id)) continue;
         rc=theme_available(d,key,d->order[i]); if(rc<0) return rc;
         if(rc) return put(id,65,d->order[i]);
     }
@@ -1150,6 +1159,7 @@ static int compile_mappings(struct rh_manager_data *d,struct compiled_mapping **
     struct compiled_mapping *all=0; uint32_t count=0,i,k,j; int rc=0; struct pack p;
     for(i=0;i<d->order_count;i++) {
         int theme; if(equal(d->order[i],RH_MANAGER_SYSTEM)) break;
+        if(d->exclude_id && equal(d->order[i],d->exclude_id)) continue;
         theme=find_id(d->ids,d->count,d->order[i]); if(theme<0) { rc=-22; break; }
         rc=load_pack(d,d->order[i],&p); if(rc) break;
         if(p.count>UINT32_MAX-count) { free_pack(d,&p); rc=-12; break; }
@@ -1185,7 +1195,9 @@ static int candidate_registration(struct rh_manager_data *d,struct path_item *pa
         return -22;
     }
     for(i=0;i<d->order_count;i++) {
-        int selected; if(equal(d->order[i],RH_MANAGER_SYSTEM)) break; selected=find_id(d->ids,d->count,d->order[i]);
+        int selected; if(equal(d->order[i],RH_MANAGER_SYSTEM)) break;
+        if(d->exclude_id && equal(d->order[i],d->exclude_id)) continue;
+        selected=find_id(d->ids,d->count,d->order[i]);
         for(k=0;k<path->count;k++) if(selected>=0 && path->options[k].theme==(uint32_t)selected) { *theme=(uint32_t)selected; *destination=path->options[k].destination; return 1; }
     }
     return 0;
@@ -1246,7 +1258,7 @@ static int generate_mappings(struct rh_manager_data *d,struct compiled_mapping *
     }
     for(i=0;i<d->override_count;i++) {
         struct override *o=&d->overrides[i]; int path;
-        if(equal(o->choice,RH_MANAGER_DEFAULT)) continue;
+        if(equal(o->choice,RH_MANAGER_DEFAULT)||(d->exclude_id && equal(o->choice,d->exclude_id))) continue;
         path=path_index(d,o->key); if(path<0) continue; /* reconcile vanished registrations */
         if(equal(o->choice,RH_MANAGER_SYSTEM)) rc=line_mapping(d,t,o->key,0,RH_MANAGER_SYSTEM);
         else { rc=candidate_registration(d,&d->paths[path],&theme,&destination); if(rc<=0) return rc<0 ? rc:-22; rc=line_mapping(d,t,o->key,d->ids[theme],destination); }
@@ -1438,11 +1450,12 @@ done:
 static int serialize_protection(struct rh_manager_data *d,struct text *t,char **ids,uint32_t n,char **gens,uint32_t gn) {
     int rc=append(d,t,"{\"version\":1,\"generations\":"); if(!rc) rc=serialize_ids(d,t,gens,gn); if(!rc) rc=append(d,t,",\"protectedThemes\":"); if(!rc) rc=serialize_ids(d,t,ids,n); if(!rc) rc=append(d,t,"}"); return rc;
 }
-int rh_manager_data_prepare_apply(struct rh_manager_data *d,const char *config_dir) {
+int rh_manager_data_prepare_apply_excluding(struct rh_manager_data *d,const char *config_dir,const char *exclude_id) {
     struct compiled_mapping *maps=0; uint32_t map_count=0,rules=0,i,reference_n=0,previous_n=0,gn=0; char **refs=0,**previous=0,**gens=0;
     struct text mappings={0,0,0},backgrounds={0,0,0},calendar={0,0,0},protection={0,0,0},candidate={0,0,0};
     const char *generation; char path[256],base[256]; int rc,overlay=0;
     if(!d||!config_dir||canonical_config_directory(config_dir)) return -22;
+    if(exclude_id && *exclude_id && !valid_id(exclude_id)) return -22;
     if(d->busy||d->pending_protection) return -16; generation=config_dir+7; d->busy=1;
     { struct canopus_fs_stat existing;
       rc=d->ctx->fs->stat(d->ctx,config_dir,&existing); }
@@ -1450,6 +1463,9 @@ int rh_manager_data_prepare_apply(struct rh_manager_data *d,const char *config_d
     if(rc!=CANOPUS_SVC_ERR_NOTFOUND) goto done;
     rc=ensure_catalog(d); if(rc) goto done;
     rc=reconcile_choices(d); if(rc) goto done;
+    /* Apply transient exclusion only after reconciling persisted overrides so a
+       failed reload never mutates on-disk order or mix choices. */
+    d->exclude_id=(exclude_id && *exclude_id)?exclude_id:0;
     rc=compile_mappings(d,&maps,&map_count); if(rc) goto done;
     rc=generate_mappings(d,maps,map_count,generation,0,&mappings,&rules); if(rc) goto done;
     if(rules>256u || mappings.n>32768u) { release(d,mappings.p); zero(&mappings,sizeof(mappings)); overlay=1;
@@ -1481,9 +1497,13 @@ int rh_manager_data_prepare_apply(struct rh_manager_data *d,const char *config_d
     put(d->pending_overlay,sizeof(d->pending_overlay),overlay ? generation:"");
     put(d->pending_config,sizeof(d->pending_config),config_dir);
 done:
+    d->exclude_id=0;
     free_compiled(d,maps,map_count); free_strings(d,refs,reference_n); free_strings(d,previous,previous_n); free_strings(d,gens,gn);
     release(d,mappings.p); release(d,backgrounds.p); release(d,calendar.p); release(d,protection.p); release(d,candidate.p); d->busy=0;
     return rc ? fail(d,rc,"活动资源配置生成失败，未发布新代次"):0;
+}
+int rh_manager_data_prepare_apply(struct rh_manager_data *d,const char *config_dir) {
+    return rh_manager_data_prepare_apply_excluding(d,config_dir,0);
 }
 int rh_manager_data_complete_apply(struct rh_manager_data *d,int success) {
     int rc=0,cleanup_rc=0; char **ids=0,**generations=0,**retained=0; uint32_t n=0,gn=0,rn=0,i; struct text index={0,0,0}; struct json j; char *pending=0;
