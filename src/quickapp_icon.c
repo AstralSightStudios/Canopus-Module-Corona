@@ -152,8 +152,27 @@ static int safe_path(const char *s) {
     }
 }
 
-int rh_platform_quickapp_icon_path(const char *package, char out[RH_PATH]) {
+static int valid_icon_path(const char *path, uint32_t length) {
     static const char root[] = QA_APP_ROOT;
+    static const char module_root[] = "/data/canopus/m.";
+    uint32_t i;
+    if (length < 5u || !equal(path + length - 4u, ".bin")) return 0;
+    if (length >= sizeof(root) - 1u + 5u) {
+        for (i = 0; i < sizeof(root) - 1u && path[i] == root[i]; ++i) {}
+        if (i == sizeof(root) - 1u) return 1;
+    }
+    if (length >= sizeof(module_root) - 1u + 7u) {
+        for (i = 0; i < sizeof(module_root) - 1u && path[i] == module_root[i]; ++i) {}
+        if (i == sizeof(module_root) - 1u) {
+            while (i < length && path[i] != '/') ++i;
+            if (i > sizeof(module_root) - 1u && i < length &&
+                length >= i + 1u + 5u) return 1;
+        }
+    }
+    return 0;
+}
+
+int rh_platform_quickapp_icon_path(const char *package, char out[RH_PATH]) {
     char identity[RH_PATH], path[RH_PATH];
     uint32_t service, map, app, pkg, icon, i, n;
     int length;
@@ -186,12 +205,9 @@ int rh_platform_quickapp_icon_path(const char *package, char out[RH_PATH]) {
     if (!length) return 0;
     if (path[0] != '/') return -2;
     if (!safe_path(path)) return -1;
-    for (i = 0; i < sizeof(root) - 1u; ++i)
-        if (path[i] != root[i]) return -2;
     /* Trust the exact app record's registered path, not a package directory.
      * Retain a minimum five-byte relative pathname and lowercase BIN suffix. */
-    if ((uint32_t)length < sizeof(root) - 1u + 5u ||
-        !equal(path + length - 4, ".bin")) return -2;
+    if (!valid_icon_path(path, (uint32_t)length)) return -2;
     /* Recheck the borrowed owner fields before publishing the independent copy.
      * This detects replacement, not arbitrary races; owner task is mandatory. */
     if (word(QA_SERVICE_SLOT) != service || word(QA_REGISTRY_SLOT) != map ||

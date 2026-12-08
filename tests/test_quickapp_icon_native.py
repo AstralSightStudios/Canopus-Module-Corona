@@ -356,6 +356,26 @@ uint32_t rh_qa_lookup(uint32_t a,const char *p) { return finder(a,p); }
                               self.text(b'wrong opaque identity'))
                     self.assertEqual(self.call(package), -1)
 
+    def test_canopus_module_icon_paths(self):
+        pkg = b'com.canopus.module.corona'
+        for version in TARGETS:
+            for path, expected in (
+                (b'/data/canopus/m.corona/assets/logo.bin', 1),
+                (b'/data/canopus/m.corona/logo.bin', 1),
+                (b'/data/canopus/m.a/i.bin', 1),
+                (b'/data/canopus/m./logo.bin', -2),
+                (b'/data/canopus/m.corona/.bin', -2),
+                (b'/data/canopus/r0.corona/logo.bin', -2),
+                (b'/data/canopus/m.corona/assets/logo.png', -2),
+                (b'/data/canopus/m.corona/../logo.bin', -1),
+            ):
+                with self.subTest(version=version, path=path):
+                    self.machine(version, path=path, identity=pkg)
+                    self.node(pkg)
+                    self.assertEqual(self.call(pkg), expected)
+                    if expected == 1:
+                        self.assertEqual(self.out.value, path)
+
     def test_bad_package_and_null_output_do_not_call_native(self):
         for version in TARGETS:
             self.machine(version)

@@ -957,9 +957,29 @@ static void publish_current_result(void) {
     publish_result(last_reload_signal,last_reload_signal_size,font_result,
                    refresh_pending,font_last_changed);
 }
+static int str_equal(const char *a, const char *b) {
+    while (*a && *a == *b) { ++a; ++b; }
+    return *a == *b;
+}
+static int resolve_app_icon(const char *package, char path[RH_PATH]) {
+    int rc;
+    if (package && str_equal(package, "ng.lst.corona")) {
+#if RH_NATIVE_MANAGER
+        rc = rh_platform_quickapp_icon_path("com.canopus.module.corona", path);
+        if (rc != 0) return rc;
+        return rh_platform_quickapp_icon_path(package, path);
+#else
+        rc = rh_platform_quickapp_icon_path(package, path);
+        if (rc == 0)
+            rc = rh_platform_quickapp_icon_path("com.canopus.module.corona", path);
+        return rc;
+#endif
+    }
+    return rh_platform_quickapp_icon_path(package, path);
+}
 static int resolve_quickapp(void *cookie, const char *package, char path[RH_PATH]) {
     (void)cookie;
-    return rh_platform_quickapp_icon_path(package, path);
+    return resolve_app_icon(package, path);
 }
 /* Called with the watcher's control reservation already held. */
 static int poll_control_file(const char *signal, uint32_t signal_size,
@@ -1008,11 +1028,14 @@ static int poll_control_file(const char *signal, uint32_t signal_size,
         }
         rc = rh_read_snapshot(config_read, &fd, &snapshot_allocator, &candidate);
         rh_platform_close(fd);
-        if (!rc && rh_snapshot_has_quickapps(candidate)) {
-            new_declarations = candidate;
+        if (!rc && (rh_snapshot_has_quickapps(candidate) ||
+                    rh_snapshot_has_legacy_corona_logo(candidate))) {
+            struct rh_snapshot *raw = candidate;
             candidate = 0;
-            rc = rh_materialize_snapshot(new_declarations, resolve_quickapp, 0,
+            if (rh_snapshot_has_quickapps(raw)) new_declarations = raw;
+            rc = rh_materialize_snapshot(raw, new_declarations ? resolve_quickapp : 0, 0,
                                          &snapshot_allocator, &candidate);
+            if (!new_declarations) snapshot_release(raw);
         }
     } else {
         /* Installation/reinstallation can change a file key without a manager
@@ -1391,11 +1414,14 @@ static int32_t prepare(const struct canopus_context_v1 *c) {
         startup_record("config.alloc", rc == -7 ? -2006 : 0, 0, (uintptr_t)candidate);
         startup_record("config.read", rc, 0, candidate ? candidate->count : 0u);
         rh_platform_close(fd);
-        if (!rc && rh_snapshot_has_quickapps(candidate)) {
-            declarations = candidate;
+        if (!rc && (rh_snapshot_has_quickapps(candidate) ||
+                    rh_snapshot_has_legacy_corona_logo(candidate))) {
+            struct rh_snapshot *raw = candidate;
             candidate = 0;
-            rc = rh_materialize_snapshot(declarations, 0, 0,
+            if (rh_snapshot_has_quickapps(raw)) declarations = raw;
+            rc = rh_materialize_snapshot(raw, 0, 0,
                                          &snapshot_allocator, &candidate);
+            if (!declarations) snapshot_release(raw);
             startup_record("config.materialize", rc, 0, candidate ? candidate->count : 0u);
         }
         if (rc) rc = rc == -7 ? -2006 : -2007;
@@ -1643,7 +1669,7 @@ static int32_t query(struct canopus_status_writer_v1 *writer) {
 #if RH_NATIVE_MANAGER
 static int manager_quickapp_icon(void *cookie, const char *package, char out[RH_PATH]) {
     (void)cookie;
-    return rh_platform_quickapp_icon_path(package, out);
+    return resolve_app_icon(package, out);
 }
 static int32_t publish_native_app_stage(const struct canopus_context_v1 *ctx, uint32_t stage) {
     int rc = bind_context(ctx);

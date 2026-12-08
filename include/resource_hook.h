@@ -105,6 +105,7 @@ int rh_read_snapshot(rh_read_fn, void *, const struct rh_allocator *,
 void rh_free_snapshot(const struct rh_allocator *, struct rh_snapshot *);
 int rh_snapshot_equal(const struct rh_snapshot *, const struct rh_snapshot *);
 int rh_snapshot_has_quickapps(const struct rh_snapshot *);
+int rh_snapshot_has_legacy_corona_logo(const struct rh_snapshot *);
 /* UI-owner resolver: 1 = copied native BIN path, 0 = absent/uninitialized,
  * negative = failure. NULL projects only ordinary rules (startup, no UI calls).
  * Declarations remain caller-owned. Expanded key conflicts reject atomically.

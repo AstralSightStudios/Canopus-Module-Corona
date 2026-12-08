@@ -63,7 +63,9 @@ struct lookup {
 };
 static int resolve(void *cookie, const char *package, char out[RH_PATH]) {
     struct lookup *l = cookie;
-    assert(!strcmp(package, PACKAGE) || !strcmp(package, "org.other"));
+    assert(!strcmp(package, PACKAGE) || !strcmp(package, "org.other") ||
+           !strcmp(package, "com.canopus.module.corona") ||
+           !strcmp(package, "ng.lst.corona"));
     l->calls++;
     if (l->result == 1) {
         if (l->unterminated) memset(out, 'x', RH_PATH);
@@ -298,8 +300,94 @@ static void limits(void) {
     assert(rh_parse_snapshot(text, RH_CONFIG_BYTES+1, &allocator, &out) == -6 && out == old);
     dispose(old);
 }
+static void corona_compat(void) {
+    static const char legacy_logo[] = "/data/canopus/m.corona/logo.bin";
+    static const char native_logo[] = "/data/canopus/m.corona/assets/logo.bin";
+    struct rh_snapshot *decls, *out = NULL;
+    struct lookup l = {1, native_logo, 0, 0};
+
+    /* Direct legacy /data/canopus/m.corona/logo.bin aliases assets/logo.bin. */
+    decls = parse("/data/canopus/m.corona/logo.bin\tthemes/old/logo.bin\n");
+    assert(rh_snapshot_has_legacy_corona_logo(decls) && !rh_snapshot_has_quickapps(decls));
+    assert(!rh_materialize_snapshot(decls, NULL, NULL, &allocator, &out));
+    assert(out && out->count == 2);
+    expect_path(out, legacy_logo, RH_THEME_ROOT "old/logo.bin");
+    expect_path(out, native_logo, RH_THEME_ROOT "old/logo.bin");
+    dispose(out); dispose(decls);
+
+    /* @system on legacy logo.bin also preserves system on assets/logo.bin. */
+    decls = parse("/data/canopus/m.corona/logo.bin\t@system\n");
+    out = NULL;
+    assert(!rh_materialize_snapshot(decls, NULL, NULL, &allocator, &out));
+    assert(out && out->count == 2);
+    expect_path(out, legacy_logo, NULL);
+    expect_path(out, native_logo, NULL);
+    dispose(out); dispose(decls);
+
+    /* Module icon paths pass validation; malformed module paths are rejected. */
+    decls = parse("@quickapp-icon/com.canopus.module.corona\tthemes/native/logo.bin\n");
+    out = NULL;
+    assert(!rh_materialize_snapshot(decls, resolve, &l, &allocator, &out));
+    assert(out && out->count == 1);
+    expect_path(out, native_logo, RH_THEME_ROOT "native/logo.bin");
+    dispose(out);
+    for (unsigned i = 0; i < 3u; ++i) {
+        static const char *const bad_module_paths[] = {
+            "/data/canopus/m./logo.bin",
+            "/data/canopus/m.corona/.bin",
+            "/data/canopus/r0.corona/logo.bin"
+        };
+        struct rh_snapshot *keep = parse("/old.bin\tthemes/old.bin\n");
+        out = keep;
+        l.path = bad_module_paths[i];
+        assert(rh_materialize_snapshot(decls, resolve, &l, &allocator, &out) < 0);
+        assert(out == keep);
+        dispose(keep);
+    }
+    dispose(decls);
+    l.path = native_logo;
+
+    /* Legacy ng.lst.corona works alone when resolved to native Corona icon. */
+    decls = parse("@quickapp-icon/ng.lst.corona\tthemes/qa/logo.bin\n");
+    out = NULL;
+    assert(!rh_materialize_snapshot(decls, resolve, &l, &allocator, &out));
+    assert(out && out->count == 1);
+    expect_path(out, native_logo, RH_THEME_ROOT "qa/logo.bin");
+    dispose(out); dispose(decls);
+
+    /* Precedence without duplicate-key collisions:
+     * assets/logo.bin > com.canopus.module.corona > m.corona/logo.bin > ng.lst.corona. */
+    decls = parse("/data/canopus/m.corona/assets/logo.bin\tthemes/explicit/logo.bin\n"
+                  "/data/canopus/m.corona/logo.bin\tthemes/old/logo.bin\n"
+                  "@quickapp-icon/ng.lst.corona\tthemes/qa/logo.bin\n");
+    out = NULL;
+    assert(!rh_materialize_snapshot(decls, resolve, &l, &allocator, &out));
+    assert(out && out->count == 2);
+    expect_path(out, native_logo, RH_THEME_ROOT "explicit/logo.bin");
+    expect_path(out, legacy_logo, RH_THEME_ROOT "old/logo.bin");
+    dispose(out); dispose(decls);
+
+    decls = parse("@quickapp-icon/com.canopus.module.corona\tthemes/native_qa/logo.bin\n"
+                  "/data/canopus/m.corona/logo.bin\tthemes/old/logo.bin\n"
+                  "@quickapp-icon/ng.lst.corona\tthemes/qa/logo.bin\n");
+    out = NULL;
+    assert(!rh_materialize_snapshot(decls, resolve, &l, &allocator, &out));
+    assert(out && out->count == 2);
+    expect_path(out, native_logo, RH_THEME_ROOT "native_qa/logo.bin");
+    expect_path(out, legacy_logo, RH_THEME_ROOT "old/logo.bin");
+    dispose(out); dispose(decls);
+
+    decls = parse("/data/canopus/m.corona/logo.bin\tthemes/old/logo.bin\n"
+                  "@quickapp-icon/ng.lst.corona\tthemes/qa/logo.bin\n");
+    out = NULL;
+    assert(!rh_materialize_snapshot(decls, resolve, &l, &allocator, &out));
+    assert(out && out->count == 2);
+    expect_path(out, native_logo, RH_THEME_ROOT "old/logo.bin");
+    expect_path(out, legacy_logo, RH_THEME_ROOT "old/logo.bin");
+    dispose(out); dispose(decls);
+}
 int main(void) {
-    grammar(); declarations(); materialization(); paths_and_conflicts(); limits();
+    grammar(); declarations(); materialization(); paths_and_conflicts(); limits(); corona_compat();
     assert(!live);
     puts("Opaque QuickApp keys, declarations, safe BIN materialization, conflicts and transport limits passed");
     return 0;

@@ -225,6 +225,14 @@ static const char *quickapp_path = QUICKAPP_ICON;
 int rh_platform_quickapp_icon_path(const char *package, char out[RH_PATH]) {
     assert(!locked && package && out);
     if (!quickapp_mode) return 0; /* Legacy modes have no installed apps. */
+    if (quickapp_mode == 2) {
+        assert(in_ui_timer);
+        if (!strcmp(package, "com.canopus.module.corona")) {
+            if (quickapp_result == 1) strcpy(out, "/data/canopus/m.corona/assets/logo.bin");
+            return quickapp_result;
+        }
+        return 0;
+    }
     assert(in_ui_timer && !strcmp(package, QUICKAPP_PACKAGE));
     quickapp_lookups++;
     if (reenter_lookup) {
@@ -2021,6 +2029,32 @@ static int test_quickapp_integration(void) {
     fire_timers(1000u);
     quickapp_count(0);
     quickapp_open((QUICKAPP_ICON2) + 1, (QUICKAPP_ICON2) + 1);
+
+    /* Legacy Corona theme packs: @quickapp-icon/ng.lst.corona resolves to the
+     * registered native Corona icon, and /data/canopus/m.corona/logo.bin
+     * redirects /data/canopus/m.corona/assets/logo.bin without polling. */
+    quickapp_mode = 2;
+    quickapp_result = 1;
+    control_config = "@quickapp-icon/ng.lst.corona\tthemes/legacy_qa/corona.bin\n";
+    control_signal = "resource-hook-reload-v1\tcorona-legacy-qa\n";
+    fire_timers(1000u);
+    quickapp_count(1);
+    quickapp_open("data/canopus/m.corona/assets/logo.bin",
+                  (RH_THEME_ROOT "legacy_qa/corona.bin") + 1);
+    control_config = "/data/canopus/m.corona/logo.bin\tthemes/legacy_path/corona.bin\n";
+    control_signal = "resource-hook-reload-v1\tcorona-legacy-path\n";
+    fire_timers(1000u);
+    quickapp_count(2);
+    quickapp_open("data/canopus/m.corona/logo.bin",
+                  (RH_THEME_ROOT "legacy_path/corona.bin") + 1);
+    quickapp_open("data/canopus/m.corona/assets/logo.bin",
+                  (RH_THEME_ROOT "legacy_path/corona.bin") + 1);
+    control_config = "# clean corona compat\n";
+    control_signal = "resource-hook-reload-v1\tcorona-clean\n";
+    fire_timers(1000u);
+    quickapp_count(0);
+    quickapp_mode = 1;
+
     lookups = quickapp_lookups;
     fire_timers(1000u);
     assert(quickapp_lookups == lookups && !persistent_allocs && !live_bytes);

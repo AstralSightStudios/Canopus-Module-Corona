@@ -250,11 +250,57 @@ int rh_snapshot_equal(const struct rh_snapshot *a, const struct rh_snapshot *b) 
     return 1;
 }
 
+#define RH_CORONA_LEGACY_LOGO RH_NATIVE_APP_FILES_ROOT "logo.bin"
+#define RH_CORONA_NATIVE_LOGO RH_NATIVE_APP_FILES_ROOT "assets/logo.bin"
+#define RH_CORONA_LEGACY_PACKAGE "ng.lst.corona"
+#define RH_CORONA_NATIVE_PACKAGE "com.canopus.module.corona"
+
+static const struct rh_indexed_rule *find_declaration(const struct rh_snapshot *snapshot,
+                                                      const char *key, uint32_t length) {
+    const char *pool;
+    uint32_t low = 0, high;
+    if (!snapshot) return NULL;
+    pool = rh_snapshot_pool(snapshot);
+    high = snapshot->count;
+    while (low < high) {
+        uint32_t middle = low + (high - low) / 2u;
+        const struct rh_indexed_rule *rule = &snapshot->rules[middle];
+        int cmp = rh_key_compare(key, length, pool + rule->source_offset, rule->source_length);
+        if (!cmp) return rule;
+        if (cmp < 0) high = middle;
+        else low = middle + 1u;
+    }
+    return NULL;
+}
+
+static int valid_resolved_icon_path(const char *path, uint32_t a,
+                                    const char *app_root, uint32_t root_length) {
+    static const char module_root[] = "/data/canopus/m.";
+    uint32_t slash;
+    if (a >= RH_PATH || a < 5u || rh_key_compare(path + a - 4u, 4u, ".bin", 4u))
+        return 0;
+    if (a >= root_length + 5u && !rh_key_compare(path, root_length, app_root, root_length))
+        return 1;
+    if (a >= sizeof(module_root) - 1u + 7u &&
+        !rh_key_compare(path, sizeof(module_root) - 1u, module_root, sizeof(module_root) - 1u)) {
+        slash = sizeof(module_root) - 1u;
+        while (slash < a && path[slash] != '/') slash++;
+        if (slash > sizeof(module_root) - 1u && slash < a && a >= slash + 1u + 5u)
+            return 1;
+    }
+    return 0;
+}
+
 int rh_snapshot_has_quickapps(const struct rh_snapshot *snapshot) {
     uint32_t i;
     if (snapshot) for (i = 0; i < snapshot->count; i++)
         if (snapshot->rules[i].flags & RH_INDEX_QUICKAPP) return 1;
     return 0;
+}
+
+int rh_snapshot_has_legacy_corona_logo(const struct rh_snapshot *snapshot) {
+    return find_declaration(snapshot, RH_CORONA_LEGACY_LOGO,
+                            sizeof(RH_CORONA_LEGACY_LOGO) - 1u) != NULL;
 }
 
 int rh_materialize_snapshot(const struct rh_snapshot *declarations,
@@ -268,15 +314,21 @@ int rh_materialize_snapshot(const struct rh_snapshot *declarations,
         "/data/quickapp/app/";
 #endif
     const char *pool;
-    char *text;
-    uint32_t i, used = 0, capacity;
-    int rc = 0;
+    char *text, native_qa_path[RH_PATH];
+    const struct rh_indexed_rule *legacy_logo;
+    uint32_t i, used = 0, capacity, emitted = 0, native_qa_len = 0;
+    int rc = 0, has_explicit_native, native_qa_resolved = 0;
     struct rh_mapping_view view = rh_snapshot_view(declarations);
     if (!out || !allocator || !allocator->alloc || !allocator->free ||
         rh_validate_view(&view)) return -1;
     if (!declarations) { *out = NULL; return 0; }
     pool = rh_snapshot_pool(declarations);
+    has_explicit_native = find_declaration(declarations, RH_CORONA_NATIVE_LOGO,
+                                           sizeof(RH_CORONA_NATIVE_LOGO) - 1u) != NULL;
+    legacy_logo = find_declaration(declarations, RH_CORONA_LEGACY_LOGO,
+                                   sizeof(RH_CORONA_LEGACY_LOGO) - 1u);
     capacity = declarations->pool_bytes + declarations->count * (RH_PATH + 2u);
+    if (legacy_logo) capacity += RH_PATH + 2u;
     if (capacity > RH_CONFIG_BYTES) capacity = RH_CONFIG_BYTES;
     text = allocator->alloc(allocator->cookie, capacity);
     if (!text) return -7;
@@ -306,9 +358,26 @@ int rh_materialize_snapshot(const struct rh_snapshot *declarations,
             a = 0;
             while (a < RH_PATH && path[a]) a++;
             /* The exact registry record owns this path; its package is not a path component. */
-            if (a >= RH_PATH || a < root_length+5u ||
-                rh_key_compare(path, root_length, app_root, root_length) ||
-                rh_key_compare(path+a-4u, 4u, ".bin", 4u)) { rc = -8; break; }
+            if (!valid_resolved_icon_path(path, a, app_root, root_length)) { rc = -8; break; }
+            uint32_t pkg_len = (uint32_t)(rule->source_length - (sizeof(RH_QUICKAPP_ICON_PREFIX) - 1u));
+            if (!rh_key_compare(package, pkg_len,
+                                RH_CORONA_NATIVE_PACKAGE, sizeof(RH_CORONA_NATIVE_PACKAGE) - 1u)) {
+                uint32_t k;
+                for (k = 0; k <= a; k++) native_qa_path[k] = path[k];
+                native_qa_len = a;
+                native_qa_resolved = 1;
+            } else if (!rh_key_compare(package, pkg_len,
+                                       RH_CORONA_LEGACY_PACKAGE, sizeof(RH_CORONA_LEGACY_PACKAGE) - 1u)) {
+                /* Legacy ng.lst.corona yields to any higher-precedence native Corona rule
+                 * covering the same resolved path rather than causing a duplicate-key error. */
+                if (find_declaration(declarations, path, a) != NULL ||
+                    (native_qa_resolved && !rh_key_compare(path, a, native_qa_path, native_qa_len)) ||
+                    (legacy_logo != NULL && !rh_key_compare(path, a, RH_CORONA_NATIVE_LOGO,
+                                                            sizeof(RH_CORONA_NATIVE_LOGO) - 1u))) {
+                    rc = 0;
+                    continue;
+                }
+            }
             source = path;
         }
         if (a+1u+b+1u > capacity-used) { rc = -6; break; }
@@ -319,7 +388,25 @@ int rh_materialize_snapshot(const struct rh_snapshot *declarations,
             for (k = 0; k < b; k++) text[used++] = destination[k];
             text[used++] = '\n';
         }
+        emitted++;
         rc = 0;
+    }
+    if (!rc && legacy_logo != NULL && !has_explicit_native &&
+        !(native_qa_resolved && !rh_key_compare(native_qa_path, native_qa_len,
+                                                RH_CORONA_NATIVE_LOGO,
+                                                sizeof(RH_CORONA_NATIVE_LOGO) - 1u))) {
+        const char *destination = (legacy_logo->flags & RH_INDEX_SYSTEM) ?
+            RH_SYSTEM_DESTINATION : pool + legacy_logo->destination_offset;
+        uint32_t a = sizeof(RH_CORONA_NATIVE_LOGO) - 1u;
+        uint32_t b = (legacy_logo->flags & RH_INDEX_SYSTEM) ?
+            sizeof(RH_SYSTEM_DESTINATION) - 1u : legacy_logo->destination_length;
+        if (emitted < RH_RULES && a + 1u + b + 1u <= capacity - used) {
+            uint32_t k;
+            for (k = 0; k < a; k++) text[used++] = RH_CORONA_NATIVE_LOGO[k];
+            text[used++] = '\t';
+            for (k = 0; k < b; k++) text[used++] = destination[k];
+            text[used++] = '\n';
+        }
     }
     if (!rc) rc = rh_parse_snapshot(text, used, allocator, out);
     allocator->free(allocator->cookie, text);
