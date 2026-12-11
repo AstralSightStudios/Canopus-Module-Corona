@@ -55,7 +55,7 @@ int rh_calendar_exchange(struct rh_calendar_config *c, struct rh_calendar_config
 #if defined(RH_TARGET_1043) && RH_TARGET_1043
     dirty = c && c->custom ? 1u : 0u;
     if (!c || !c->custom) ready = 0;
-#elif defined(RH_TARGET_P65) && RH_TARGET_P65
+#elif (defined(RH_TARGET_P65) && RH_TARGET_P65) || (defined(RH_TARGET_3128) && RH_TARGET_3128)
     /* Keep the previous FILE bank selected until default restoration drains
      * retained render work. A fresh default has nothing to clean or publish. */
     dirty = c && (c->custom || old) ? 1u : 0u;
@@ -114,13 +114,19 @@ static int generate(unsigned force) {
         rc = 0; goto done;
     }
 #endif
-#if defined(RH_TARGET_P65) && RH_TARGET_P65
+#if (defined(RH_TARGET_P65) && RH_TARGET_P65) || (defined(RH_TARGET_3128) && RH_TARGET_3128)
     if (!active->custom) {
+#if defined(RH_TARGET_3128) && RH_TARGET_3128
+        if (!force && !dirty && !ready) { rc = 0; goto done; }
+        if (rh_platform_calendar_retire(active) || rh_o66_calendar_restore() ||
+            rh_platform_calendar_retire(active)) { rc = -2154; goto done; }
+#else
         if (!dirty && !ready) { rc = 0; goto done; }
         if (rh_p65_calendar_reset()) { rc = -2154; goto done; }
         /* The logical filename stays unchanged when restoring stock. Retire
          * its derived decoder/header keys before native same-source setters. */
         if (ready && rh_platform_calendar_retire(active)) { rc = -2154; goto done; }
+#endif
         irq = rh_platform_lock();
         ready = dirty = 0;
         rh_platform_unlock(irq);
@@ -178,7 +184,7 @@ int rh_calendar_pending(void) {
     if (!RH_HAS_NATIVE_CALENDAR) return 0;
 #if defined(RH_TARGET_1043) && RH_TARGET_1043
     return active && active->custom && (dirty || !ready);
-#elif defined(RH_TARGET_P65) && RH_TARGET_P65
+#elif (defined(RH_TARGET_P65) && RH_TARGET_P65) || (defined(RH_TARGET_3128) && RH_TARGET_3128)
     return active && (dirty || (active->custom && !ready));
 #else
     return dirty || !ready;

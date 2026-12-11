@@ -3,7 +3,9 @@
 #include "resource_hook_platform.h"
 #include "resource_hook_target.h"
 
-#if defined(RH_TARGET_P65) && RH_TARGET_P65 && (defined(__arm__) || defined(__thumb__))
+#if defined(RH_TARGET_3128) && RH_TARGET_3128 && (defined(__arm__) || defined(__thumb__))
+#include "o66_calendar.inc"
+#elif defined(RH_TARGET_P65) && RH_TARGET_P65 && (defined(__arm__) || defined(__thumb__))
 #include "p65_calendar_native.inc"
 #elif RH_Q66_CALENDAR && (defined(__arm__) || defined(__thumb__))
 /* Exact backport identities are in target evidence and selected headers.
@@ -246,6 +248,9 @@ int rh_calendar_native_render(const struct rh_calendar_config *c,
 #if defined(RH_TARGET_P65) && RH_TARGET_P65
 void rh_p65_calendar_publish(void) {}
 int rh_p65_calendar_reset(void) { return 0; }
+#endif
+#if defined(RH_TARGET_3128) && RH_TARGET_3128
+int rh_o66_calendar_restore(void) { return -1; }
 #endif
 #if defined(RH_TARGET_1043) && RH_TARGET_1043
 void rh_p67_calendar_publish(void) {}

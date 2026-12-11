@@ -16,7 +16,11 @@
 #endif
 
 #define RH_MODULE_ID "corona"
+#if defined(RH_TARGET_3128) && RH_TARGET_3128
+#define RH_VERSION "0.3.6"
+#else
 #define RH_VERSION "0.3.5"
+#endif
 /* Resolve app-scoped control paths using the selected firmware target. */
 #define RH_CONTROL_CONFIG RH_CONFIG_PATH
 #define RH_RELOAD_PREFIX "resource-hook-reload-v1\t"
@@ -24,7 +28,9 @@
 #define RH_STATUS_PREFIX "resource-hook-status-v1\tng.lst.corona\t"
 #define RH_CONTROL_REQUEST_MAX 128u
 #define RH_RELOAD_POLL_MS 1000u
-#if defined(RH_TARGET_P65) && RH_TARGET_P65
+#if defined(RH_TARGET_3128) && RH_TARGET_3128
+#define RH_TARGET_ID "xiaomi-band-10-3.1.28"
+#elif defined(RH_TARGET_P65) && RH_TARGET_P65
 #define RH_TARGET_ID "redmi-watch-6-3.100.043"
 #elif defined(RH_TARGET_1043) && RH_TARGET_1043
 #define RH_TARGET_ID "xiaomi-band-10-pro-3.101.043"
@@ -519,6 +525,9 @@ static void refresh_step(unsigned ui_owner) {
     struct rh_snapshot *current_pin, *previous_pin, *previous_owner = 0;
     const struct rh_mapping_view *old;
     uint32_t irq;
+#if defined(RH_TARGET_3128) && RH_TARGET_3128
+    if (!ui_owner) return;
+#endif
     irq = rh_platform_lock();
     current_pin = active_snapshot;
     previous_pin = refresh_previous_snapshot;
@@ -1307,6 +1316,11 @@ static void watch_step(const struct canopus_context_v1 *ctx,
         if (!calendar_config_error) calendar_started = 1;
     }
     background_start();
+#if defined(RH_TARGET_3128) && RH_TARGET_3128
+    rh_o66_background_screen(canopus_services_has(ctx, CANOPUS_SVC_DISPLAY, 1) &&
+                            ctx->display && ctx->display->is_screen_on ?
+                            ctx->display->is_screen_on(ctx) : -1);
+#endif
     rh_platform_backgrounds_poll();
     /* Native Manager is event-driven. Retain the old external diagnostic
      * channel only in the legacy host compatibility build, not production. */
@@ -1547,7 +1561,7 @@ static int32_t activate(const struct canopus_context_v1 *c) {
     slot = rh_platform_slot();
     valid = rh_platform_driver_valid();
     expected = (uintptr_t)rh_platform_original();
-    if (slot) observed = (uintptr_t)*slot;
+    if (valid && slot) observed = (uintptr_t)*slot;
     if (!configured || !valid) rc = -2008;
     else if (!slot || (observed != expected && *slot != rh_wrapper)) rc = -2009;
     else {
@@ -1675,7 +1689,11 @@ __attribute__((constructor)) static void rh_module_entry(
     canopus_module_descriptor.struct_size = sizeof(canopus_module_descriptor);
     canopus_module_descriptor.abi_major = CANOPUS_ABI_MAJOR;
     canopus_module_descriptor.abi_minor = CANOPUS_ABI_MINOR;
+#if defined(RH_TARGET_3128) && RH_TARGET_3128
+    canopus_module_descriptor.flags = 0;
+#else
     canopus_module_descriptor.flags = CANOPUS_FLAG_REACTIVATE_AFTER_UI_RESTART;
+#endif
 #if RH_NATIVE_MANAGER
     canopus_module_descriptor.flags |= CANOPUS_FLAG_HAS_NATIVE_APP |
         CANOPUS_FLAG_NATIVE_APP_INTEGRATED | CANOPUS_FLAG_REGISTERS_LAUNCHER_ENTRY |
@@ -1685,7 +1703,7 @@ __attribute__((constructor)) static void rh_module_entry(
     cp((char *)canopus_module_descriptor.module_id, RH_MODULE_ID, 32);
     cp((char *)canopus_module_descriptor.module_version, RH_VERSION, 16);
     cp((char *)canopus_module_descriptor.build_id,
-       "resource-hook-0.3.5", 32);
+       "resource-hook-" RH_VERSION, 32);
     cp((char *)canopus_module_descriptor.target_id, RH_TARGET_ID, 32);
     canopus_module_descriptor.prepare = prepare;
     canopus_module_descriptor.activate = activate;

@@ -9,13 +9,22 @@
  * targets/xiaomi-band-11-4.100.139/ui-reload-audit.md,
  * targets/xiaomi-band-11-4.100.155/ui-reload-audit.md, and
  * targets/xiaomi-band-10-pro-3.101.043/ui-reload-audit.md. */
-#if ((defined(RH_TARGET_179) && RH_TARGET_179) + \
+#if ((defined(RH_TARGET_3128) && RH_TARGET_3128) + \
+     (defined(RH_TARGET_179) && RH_TARGET_179) + \
      (defined(RH_TARGET_177) && RH_TARGET_177) + \
      (defined(RH_TARGET_155) && RH_TARGET_155) + \
      (defined(RH_TARGET_P65) && RH_TARGET_P65) + \
      (defined(RH_TARGET_1043) && RH_TARGET_1043)) > 1
 #error "Select exactly one Resource Hook target"
 #endif
+#if defined(RH_TARGET_3128) && RH_TARGET_3128
+#include "resource_hook_o66.h"
+#define RH_HAS_FONT_RELOAD 1
+#define RH_HAS_NATIVE_CALENDAR 1
+#define RH_HAS_QUICKAPP_ICONS 1
+#define RH_Q66_BACKGROUND 0
+#define RH_Q66_CALENDAR 0
+#else
 #if defined(RH_TARGET_P65) && RH_TARGET_P65
 #include "resource_hook_target_p65.h"
 #include "resource_hook_p65_features.h"
@@ -249,4 +258,5 @@
 #define RH_Q66_BACKGROUND 0
 #define RH_Q66_CALENDAR 0
 #endif
+#endif /* RH_TARGET_3128 */
 #endif

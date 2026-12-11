@@ -4,7 +4,9 @@
 #include "resource_hook_target.h"
 #include <stddef.h>
 
-#if !RH_HAS_FONT_RELOAD
+#if defined(RH_TARGET_3128) && RH_TARGET_3128
+#include "o66_font.inc"
+#elif !RH_HAS_FONT_RELOAD
 #include "resource_hook_internal.h"
 /* An image-only target must not enter another firmware's font manager. Reject
  * font mappings explicitly, while allowing ordinary image reloads to finish. */

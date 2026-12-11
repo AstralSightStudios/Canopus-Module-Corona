@@ -93,6 +93,11 @@ static int32_t backend_control(void *cookie,uint32_t gen,uint32_t key,uint32_t o
     return 0;
 }
 static const struct canopus_ui_backend_v1 backend={sizeof(backend),2,0,(1u<<18)-1,backend_apply,backend_control};
+static const struct canopus_ui_backend_v1 compact_backend={
+    sizeof(compact_backend),2,0,
+    CANOPUS_UI_CAP_EXTENDED_COMPONENTS|CANOPUS_UI_CAP_STYLE|CANOPUS_UI_CAP_NAVIGATION_HEADER,
+    backend_apply,0
+};
 static int32_t set_entry(const struct canopus_context_v1 *c,const struct canopus_ui_entry_v1 *e) {(void)c;entry=e;return 0;}
 static int32_t post(const struct canopus_context_v1 *c,canopus_ui_task_fn cb,void *cookie) {(void)c;(void)cookie;assert(!pending||pending==cb);pending=cb;return 0;}
 static int32_t close_page(const struct canopus_context_v1 *c) {(void)c;close_count++;entry->on_close(&context,0);return 0;}
@@ -284,13 +289,42 @@ static void assert_route(uint32_t route) {assert(active_ui->committed.nodes[0].k
 int main(int argc,char **argv) {
     uint32_t i,bytes=0;struct rh_transfer_ui_state s={0};
     struct rh_manager_data_hooks hooks={.quickapp_icon=quickapp_hook,.cookie=&context};(void)argv;
-    if(argc>1){width=336;height=480;}
+    int compact=argc>1 && !strcmp(argv[1],"--compact");
+    if(argc>1 && !compact){width=336;height=480;}
     if(argc>1 && !strcmp(argv[1],"--p65")){width=432;height=514;}
     context.struct_size=sizeof(context);context.ui=&ui_api;context.fs=&fs_api;context.launcher=&launcher_api;context.display=&display_api;context.time=&time_api;
-    assert(!canopus_ui_context_init(active_ui,&backend,0,dispatch,0));
+    assert(!canopus_ui_context_init(active_ui,compact?&compact_backend:&backend,0,dispatch,0));
     assert(!rh_manager_ui_set_data_hooks(&hooks));
     assert(!rh_manager_ui_register(&context));assert(!rh_manager_launcher_register(&context));
     assert(!entry->on_open(&context,active_ui,0));assert_route(0);
+    if(compact) {
+        activate_text("重载资源");assert(reloads==1 && prepared==1);
+        status.reload_result=0;listener(listener_cookie,RH_MANAGER_CHANGED_STATUS);pump();
+        find_text("重载完成");
+        activate_text("资源管理");assert_route(1);
+        activate_text("下一页");find_key(1005);
+        activate_text("上一页");find_text("系统样式");
+        event(1001,CANOPUS_UI_EVENT_ACTIVATE,0,0,0,0);assert_route(2);
+        activate_text("下一页");find_text("作者");activate_text("上一页");
+        activate_text("上移优先级");assert(moves==1 && move_from==1 && move_to==0);
+        activate_text("删除资源");assert_route(5);
+        activate_text("删除");assert(deletes==1);assert_route(1);
+        rh_module_set_transfer_cancel(fake_transfer_cancel);
+        transfer.phase=RH_XFER_PHASE_RECEIVING;transfer.percent=68;
+        listener(listener_cookie,RH_MANAGER_CHANGED_TRANSFER);pump();
+        activate_text("正在接收");assert_route(6);
+        activate_text("确认取消");assert(cancels==1);assert_route(1);pump();
+        activate_text("已取消");assert_no_text("已取消");
+        back();assert_route(0);
+        activate_text("混搭微调");assert_route(3);
+        activate_text("启动器背景");assert_route(4);
+        activate_text("系统");assert(chooses==1 && selected==1);
+        activate_text("下一页");find_key(1005);
+        back();assert_route(3);back();assert_route(0);host_back();
+        rh_manager_ui_reset_data();
+        puts("Band 10 compact Manager workflows passed");
+        return 0;
+    }
     /* The root page carries no back affordance: the stock apps exit through
        the system back gesture so the firmware draws the page-out transition,
        and only sub-routes draw a header back. */

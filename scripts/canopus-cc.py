@@ -6,6 +6,7 @@ import subprocess
 import sys
 
 TARGET_FLAGS = {
+    'xiaomi-band-10-3.1.28': ['-DRH_TARGET_3128=1'],
     'xiaomi-band-11-4.100.139': [],
     'xiaomi-band-11-4.100.155': ['-DRH_TARGET_155=1'],
     'xiaomi-band-11-4.100.177': ['-DRH_TARGET_177=1'],

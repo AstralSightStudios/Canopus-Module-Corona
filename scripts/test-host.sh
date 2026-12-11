@@ -37,6 +37,11 @@ done
     -I"$ROOT/include" "$ROOT/src/calendar_config.c" "$ROOT/src/calendar_icon.c" \
     "$ROOT/tests/test_calendar.c" -o "$ROOT/build/test_calendar"
 "$ROOT/build/test_calendar"
+"$CC" -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined \
+    -DRH_TARGET_3128=1 -I"$ROOT/include" \
+    "$ROOT/src/calendar_config.c" "$ROOT/src/calendar_icon.c" \
+    "$ROOT/tests/test_calendar.c" -o "$ROOT/build/test_calendar_3128"
+"$ROOT/build/test_calendar_3128"
 CC="$CC" python3 "$ROOT/tests/test_launcher_background_native.py"
 CC="$CC" python3 "$ROOT/tests/test_blur_background_native.py"
 python3 "$ROOT/tests/test_p67_launcher_native.py"

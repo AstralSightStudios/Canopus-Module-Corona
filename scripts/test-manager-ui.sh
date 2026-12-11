@@ -15,3 +15,8 @@ for variant in production probe; do
     "$ROOT/build/test_manager_ui_$variant" --wide
     "$ROOT/build/test_manager_ui_$variant" --p65
 done
+"$CC" -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -DRH_TARGET_3128=1 \
+    -I"$ROOT/include" -I"$SDK/sdk/c" \
+    "$ROOT/src/manager_ui.c" "$SDK/runtime/ui/canopus_ui.c" \
+    "$ROOT/tests/test_manager_ui.c" -o "$ROOT/build/test_manager_ui_3128"
+"$ROOT/build/test_manager_ui_3128" --compact

@@ -11,7 +11,15 @@ int rh_platform_quickapp_icon_path(const char *package, char out[RH_PATH]) {
 /* Independently recovered from the exact AP IDBs, not a relocation rule.
  * Slot 3 is the active package-name registry; slot 4 is a different registry.
  * See targets/<exact-target>/quickapp-icons.md for instruction fingerprints. */
-#if defined(RH_TARGET_P65) && RH_TARGET_P65
+#if defined(RH_TARGET_3128) && RH_TARGET_3128
+#define QA_REGISTRY_SLOT 0x20081418u
+#define QA_LOOKUP 0x0c471b59u
+#define QA_PACKAGE_OFFSET 8u
+#define QA_ICON_OFFSET 12u
+#define QA_APP_ROOT "/data/quickapp/app/"
+#define QA_FLASH_START 0x0c0a0000u
+#define QA_FLASH_END 0x0c7cae00u
+#elif defined(RH_TARGET_P65) && RH_TARGET_P65
 #define QA_SERVICE_SLOT RH_P65_QA_SERVICE_SLOT
 #define QA_REGISTRY_SLOT RH_P65_QA_REGISTRY_SLOT
 #define QA_SERVICE RH_P65_QA_SERVICE
@@ -63,6 +71,9 @@ int rh_platform_quickapp_icon_path(const char *package, char out[RH_PATH]) {
 #define QA_APP_ROOT "/data/quickapp/app/"
 #define QA_FLASH_END 0x0cd00000u
 #endif
+#ifndef QA_FLASH_START
+#define QA_FLASH_START 0x0c0c0000u
+#endif
 
 /* Host memory/native-leaf injection follows the font adapter convention.
  * Production builds have no imports, heap, libc or SDK veneer dependencies. */
@@ -93,8 +104,8 @@ static int ram(uint32_t p, uint32_t n) {
            ;
 }
 static int readable(uint32_t p) {
-    return ram(p, 1) || region(p, 1, 0x0c0c0000u, QA_FLASH_END) ||
-           region(p, 1, 0x2c0c0000u, QA_FLASH_END + 0x20000000u);
+    return ram(p, 1) || region(p, 1, QA_FLASH_START, QA_FLASH_END) ||
+           region(p, 1, QA_FLASH_START + 0x20000000u, QA_FLASH_END + 0x20000000u);
 }
 static int string(uint32_t p, char out[RH_PATH]) {
     uint32_t i;
@@ -155,7 +166,7 @@ static int safe_path(const char *s) {
 int rh_platform_quickapp_icon_path(const char *package, char out[RH_PATH]) {
     static const char root[] = QA_APP_ROOT;
     char identity[RH_PATH], path[RH_PATH];
-    uint32_t service, map, app, pkg, icon, i, n;
+    uint32_t map, app, pkg, icon, i, n;
     int length;
     if (!out) return -1;
     out[0] = 0;
@@ -167,10 +178,14 @@ int rh_platform_quickapp_icon_path(const char *package, char out[RH_PATH]) {
         if (c < 32u || c == 127u) return -1;
     }
     if (n == RH_PATH) return -1;
-    service = word(QA_SERVICE_SLOT);
+#if defined(RH_TARGET_3128) && RH_TARGET_3128
+    if (!rh_o66_guard()) return -1;
+#else
+    uint32_t service = word(QA_SERVICE_SLOT);
     if (!service) return 0;
     /* Never dereference a substituted table or call an unverified callback. */
     if (service != QA_SERVICE || word(QA_SERVICE + 12u) != QA_LOOKUP) return -1;
+#endif
     map = word(QA_REGISTRY_SLOT);
     if (!map) return 0;
     if (!registry_valid(map, package, identity)) return -1;
@@ -194,7 +209,11 @@ int rh_platform_quickapp_icon_path(const char *package, char out[RH_PATH]) {
         !equal(path + length - 4, ".bin")) return -2;
     /* Recheck the borrowed owner fields before publishing the independent copy.
      * This detects replacement, not arbitrary races; owner task is mandatory. */
-    if (word(QA_SERVICE_SLOT) != service || word(QA_REGISTRY_SLOT) != map ||
+    if (
+#if !defined(RH_TARGET_3128) || !RH_TARGET_3128
+        word(QA_SERVICE_SLOT) != service ||
+#endif
+        word(QA_REGISTRY_SLOT) != map ||
         word(app + QA_PACKAGE_OFFSET) != pkg || word(app + QA_ICON_OFFSET) != icon) return -1;
     for (i = 0; i <= (uint32_t)length; ++i) out[i] = path[i];
     return 1;
