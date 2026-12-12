@@ -26,4 +26,5 @@ allowed_constants = [
     # Object traversal, style ownership, draw dsc and cache submission.
     "0x0c2b92f5", "0x0c2bc5d9", "0x0c2bc785", "0x0c2c2c27", "0x0c2c38d1",
     "0x0c328239", "0x0c32e229", "0x0c32e235", "0x0c5615f9",
+    "0x0c2bb4f5", "0x0c0ea201",
 ]

@@ -26,8 +26,8 @@
 #define RH_RELOAD_POLL_MS 1000u
 #if defined(RH_TARGET_P65) && RH_TARGET_P65
 #define RH_TARGET_ID "redmi-watch-6-3.100.043"
-#elif defined(RH_TARGET_1028) && RH_TARGET_1028
-#define RH_TARGET_ID "xiaomi-band-10-3.1.28"
+#elif RH_TARGET_O66
+#define RH_TARGET_ID RH_TARGET_ID_O66
 #elif defined(RH_TARGET_1043) && RH_TARGET_1043
 #define RH_TARGET_ID "xiaomi-band-10-pro-3.101.043"
 #elif defined(RH_TARGET_179) && RH_TARGET_179
@@ -521,7 +521,7 @@ static void refresh_step(unsigned ui_owner) {
     struct rh_snapshot *current_pin, *previous_pin, *previous_owner = 0;
     const struct rh_mapping_view *old;
     uint32_t irq;
-#if defined(RH_TARGET_1028) && RH_TARGET_1028
+#if RH_TARGET_O66
     if (!ui_owner) return;
 #endif
     irq = rh_platform_lock();
@@ -1335,7 +1335,7 @@ static void watch_step(const struct canopus_context_v1 *ctx,
         if (!calendar_config_error) calendar_started = 1;
     }
     background_start();
-#if defined(RH_TARGET_1028) && RH_TARGET_1028 && !defined(CANOPUS_HOST)
+#if RH_TARGET_O66 && !defined(CANOPUS_HOST)
     rh_o66_background_screen(canopus_services_has(ctx, CANOPUS_SVC_DISPLAY, 1) &&
                              ctx->display && ctx->display->is_screen_on ?
                              ctx->display->is_screen_on(ctx) : -1);
@@ -1711,7 +1711,7 @@ __attribute__((constructor)) static void rh_module_entry(
     canopus_module_descriptor.struct_size = sizeof(canopus_module_descriptor);
     canopus_module_descriptor.abi_major = CANOPUS_ABI_MAJOR;
     canopus_module_descriptor.abi_minor = CANOPUS_ABI_MINOR;
-#if defined(RH_TARGET_1028) && RH_TARGET_1028
+#if RH_TARGET_O66
     /* O66 retains native display and font owners across UI callbacks. */
     canopus_module_descriptor.flags = 0;
 #else

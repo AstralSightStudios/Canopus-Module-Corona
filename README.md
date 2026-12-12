@@ -19,7 +19,7 @@ CanopusConnect 设备端已接入二进制接收、续传、磁盘校验、分�
 
 Manager 始终生成 `version=1` 的 `launcher`、`control_center`、`notifications`、
 `widgets` 四个独立配置项，支持图片、`blur` 和 `system`；缺省项恢复系统背景。
-Band 10 `3.1.28` 的四个区域均支持静态模糊和图片。图片使用 LVGL v9 RGB565 BIN，尺寸为 `212×520`，每行占用 424 至 512 字节且按双字节对齐。
+Band 10 `3.1.28` 与 `3.1.33` 的四个区域均支持静态模糊和图片。图片使用 LVGL v9 RGB565 BIN，尺寸为 `212×520`，每行占用 424 至 512 字节且按双字节对齐。
 Band11 的 `widgets` 仅解析、不执行，不触发该区域的图片检查、加载、模糊或原生挂钩。
 
 p67 3.101.043 默认包含四区域静态背景、LIVE 前景和原生模糊；
@@ -82,12 +82,13 @@ GPU 故障恢复与帧时间仍未验证，详见
 ## 支持设备与固件
 
 以下为 Hook 各精确适配的历史设备反馈；不代表新增原生 Manager 已在这些设备上实测。
-当前原生 Manager 构建目标为 Band 11 `.155` / `.179`、Band 10 `3.1.28`、Band 10 Pro `.043` 和 REDMI Watch 6 `.043`。Band 11 `.179`、Band 10 `3.1.28` 与 P65 尚待当前构建的实机与完整 Mirage 验收。
+当前原生 Manager 构建目标为 Band 11 `.155` / `.179`、Band 10 `3.1.28` / `3.1.33`、Band 10 Pro `.043` 和 REDMI Watch 6 `.043`。Band 11 `.179`、Band 10 `3.1.28` / `3.1.33` 与 P65 尚待当前构建的实机与完整 Mirage 验收。
 
 | 设备型号 | 固件版本 | 验证状态 | 图片重定向 | 快应用图标 | 日历动态图标 | 字体热重载 |
 |---|---|---|:---:|:---:|:---:|:---:|
 | **REDMI Watch 6 (P65)** | `3.100.043` | 静态与指令测试通过，NOT_PROBED | 静态 | 静态 | 静态 | 静态 |
 | **Xiaomi Band 11** | `4.100.179` | 静态适配，NOT_PROBED | 静态 | 静态 | 静态 | 静态 |
+| **Xiaomi Band 10** | `3.1.33` | 静态适配，NOT_PROBED | 静态 | 静态 | 静态 | 静态 |
 | **Xiaomi Band 10** | `3.1.28` | 静态适配，NOT_PROBED | 静态 | 静态 | 静态 | 静态 |
 | **Xiaomi Band 11** | `4.100.177` | 实机通过（用户反馈） | 静态 | 静态 | ✅ | 静态 |
 | **Xiaomi Band 11** | `4.100.155` | 实机通过（用户反馈） | ✅ | ✅ | ✅ | ✅ |
@@ -170,12 +171,14 @@ sh scripts/build.sh xiaomi-band-11-4.100.155
 sh scripts/build.sh xiaomi-band-10-pro-3.101.043
 sh scripts/build.sh xiaomi-band-11-4.100.179
 sh scripts/build.sh xiaomi-band-10-3.1.28
+sh scripts/build.sh xiaomi-band-10-3.1.33
 sh scripts/build.sh redmi-watch-6-3.100.043
 
 # 2. 生成原生模块交付（.canopus + CMI2，无需签名密钥）
 python3 scripts/build-delivery.py dist/0.3.2-155 --target xiaomi-band-11-4.100.155
 python3 scripts/build-delivery.py dist/0.3.2-179 --target xiaomi-band-11-4.100.179
 python3 scripts/build-delivery.py dist/0.3.5-band10-1028 --target xiaomi-band-10-3.1.28
+python3 scripts/build-delivery.py dist/0.3.5-band10-1033 --target xiaomi-band-10-3.1.33
 
 # 3. 对已有 payload 运行交付校验测试
 RESOURCE_HOOK_PAYLOAD=dist/0.3.2-155/payload/xiaomi-band-11-4.100.155 \
@@ -195,7 +198,7 @@ Supervisor 的安装表盘仍用于引导框架。`build-watchface.py` 和
 构建全部 target 后，也可用新 CLI 生成统一模块包：
 
 ```sh
-for target in xiaomi-band-11-4.100.155 xiaomi-band-10-pro-3.101.043 xiaomi-band-11-4.100.179 xiaomi-band-10-3.1.28; do
+for target in xiaomi-band-11-4.100.155 xiaomi-band-10-pro-3.101.043 xiaomi-band-11-4.100.179 xiaomi-band-10-3.1.28 xiaomi-band-10-3.1.33; do
   sh scripts/build.sh "$target" || exit 1
 done
 CANOPUS_ROOT=../Canopus-Private ../Canopus-Private/target/debug/canopus package

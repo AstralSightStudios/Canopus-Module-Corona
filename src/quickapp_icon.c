@@ -20,16 +20,18 @@ int rh_platform_quickapp_icon_path(const char *package, char out[RH_PATH]) {
 #define QA_ICON_OFFSET RH_P65_QA_ICON_OFFSET
 #define QA_APP_ROOT RH_P65_QA_APP_ROOT
 #define QA_FLASH_END RH_P65_QA_FLASH_END
-#elif defined(RH_TARGET_1028) && RH_TARGET_1028
-#define QA_SERVICE_SLOT 0x20081420u
-#define QA_REGISTRY_SLOT 0x20081418u
-#define QA_SERVICE 0x2c681f04u
-#define QA_LOOKUP 0x0c471b81u
-#define QA_PACKAGE_OFFSET 0u
-#define QA_ICON_OFFSET 8u
+#elif RH_TARGET_O66
+/* Exact o66 3.1.28 / 3.1.33 values come from the target header, because the
+ * two firmwares moved every one of them. */
+#define QA_SERVICE_SLOT RH_FW_QA_SERVICE_SLOT
+#define QA_REGISTRY_SLOT RH_FW_QA_REGISTRY_SLOT
+#define QA_SERVICE RH_FW_QA_SERVICE
+#define QA_LOOKUP RH_FW_QA_LOOKUP
+#define QA_PACKAGE_OFFSET RH_FW_QA_PACKAGE_OFFSET
+#define QA_ICON_OFFSET RH_FW_QA_ICON_OFFSET
 #define QA_APP_ROOT "/data/quickapp/app/"
-#define QA_FLASH_START 0x0c0a0000u
-#define QA_FLASH_END 0x0c7cae00u
+#define QA_FLASH_START RH_FW_QA_FLASH_START
+#define QA_FLASH_END RH_FW_QA_FLASH_END
 #elif defined(RH_TARGET_1043) && RH_TARGET_1043
 #define QA_SERVICE_SLOT 0x200eb658u
 #define QA_REGISTRY_SLOT 0x200eb650u

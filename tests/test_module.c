@@ -176,6 +176,7 @@ const char *rh_calendar_redirect(const char *path) {
         ? &RH_CALENDAR_BANK0[1] : NULL;
 }
 #if RH_Q66_BACKGROUND || (defined(RH_TARGET_1028) && RH_TARGET_1028) || \
+    (defined(RH_TARGET_1033) && RH_TARGET_1033) || \
     (defined(RH_TARGET_1043) && RH_TARGET_1043) || (defined(RH_TARGET_P65) && RH_TARGET_P65)
 #define TEST_BACKGROUNDS 1
 #define BACKGROUNDS_CONFIG_PATH RH_APP_FILES_ROOT "backgrounds.cfg"
@@ -2742,6 +2743,8 @@ int main(int argc, char **argv) {
     assert(!strcmp((const char *)d->target_id, "redmi-watch-6-3.100.043"));
 #elif defined(RH_TARGET_1028) && RH_TARGET_1028
     assert(!strcmp((const char *)d->target_id, "xiaomi-band-10-3.1.28"));
+#elif defined(RH_TARGET_1033) && RH_TARGET_1033
+    assert(!strcmp((const char *)d->target_id, "xiaomi-band-10-3.1.33"));
 #elif defined(RH_TARGET_1043) && RH_TARGET_1043
     assert(!strcmp((const char *)d->target_id, "xiaomi-band-10-pro-3.101.043"));
 #elif defined(RH_TARGET_179) && RH_TARGET_179
@@ -2838,7 +2841,8 @@ int main(int argc, char **argv) {
     slot = backend;
     fonts_before = font_calls;
     /* O66 retires native decoder entries from the UI timer only. */
-#if defined(RH_TARGET_1028) && RH_TARGET_1028
+#if (defined(RH_TARGET_1028) && RH_TARGET_1028) || \
+    (defined(RH_TARGET_1033) && RH_TARGET_1033)
     const unsigned deferred_drop = 1;
 #else
     const unsigned deferred_drop = 0;

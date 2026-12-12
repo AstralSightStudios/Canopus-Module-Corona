@@ -14,8 +14,16 @@
      (defined(RH_TARGET_155) && RH_TARGET_155) + \
      (defined(RH_TARGET_P65) && RH_TARGET_P65) + \
      (defined(RH_TARGET_1028) && RH_TARGET_1028) + \
+     (defined(RH_TARGET_1033) && RH_TARGET_1033) + \
      (defined(RH_TARGET_1043) && RH_TARGET_1043)) > 1
 #error "Select exactly one Resource Hook target"
+#endif
+/* The o66 family (Band 10 3.1.28 and 3.1.33) shares one private LVGL 9.1
+ * adapter. Each exact firmware still supplies its own addresses. */
+#if (defined(RH_TARGET_1028) && RH_TARGET_1028) || (defined(RH_TARGET_1033) && RH_TARGET_1033)
+#define RH_TARGET_O66 1
+#else
+#define RH_TARGET_O66 0
 #endif
 #if defined(RH_TARGET_P65) && RH_TARGET_P65
 #include "resource_hook_target_p65.h"
@@ -35,6 +43,8 @@
 /* P65 never inherits a Band 11 or P67 private ABI. */
 #elif defined(RH_TARGET_1028) && RH_TARGET_1028
 #include "resource_hook_target_1028.h"
+#elif defined(RH_TARGET_1033) && RH_TARGET_1033
+#include "resource_hook_target_1033.h"
 #elif defined(RH_TARGET_179) && RH_TARGET_179
 #include "resource_hook_target_179.h"
 #elif defined(RH_TARGET_177) && RH_TARGET_177
@@ -236,6 +246,13 @@
 #define RH_Q66_BACKGROUND 0
 #define RH_Q66_CALENDAR 0
 #include "resource_hook_q66_1028.h"
+#include "resource_hook_o66_1028.h"
+#include "resource_hook_o66.h"
+#elif defined(RH_TARGET_1033) && RH_TARGET_1033
+#define RH_Q66_BACKGROUND 0
+#define RH_Q66_CALENDAR 0
+#include "resource_hook_q66_1033.h"
+#include "resource_hook_o66_1033.h"
 #include "resource_hook_o66.h"
 #elif defined(RH_TARGET_179) && RH_TARGET_179
 #define RH_Q66_BACKGROUND 1

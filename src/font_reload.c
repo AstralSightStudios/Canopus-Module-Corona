@@ -84,7 +84,7 @@ int rh_font_reload(const struct rh_mapping_view *mapping, uint32_t *changed) {
 #define VECTOR_SLOT RH_FW_FR_VECTOR_SLOT
 #endif
 #if (defined(RH_TARGET_P65) && RH_TARGET_P65) || \
-    (defined(RH_TARGET_1028) && RH_TARGET_1028)
+    RH_TARGET_O66
 #define FR_CTX_FACE_CACHE 28u
 #define FR_CTX_IDS 12u
 #define FR_CTX_EVENT 24u
@@ -299,7 +299,7 @@ static int queue(uint32_t p, uint32_t element, uint32_t cb) {
     return 0;
 }
 #if (defined(RH_TARGET_P65) && RH_TARGET_P65) || \
-    (defined(RH_TARGET_1028) && RH_TARGET_1028)
+    RH_TARGET_O66
 static int boundary(void) {
     uint32_t displays[4],nd,i,p,n=0,vg=0,sw=0; int r;
     if(!rb(RH_FW_FR_INITIALIZED_SLOT) || !rb(RH_FW_FR_STYLE_ENABLED_SLOT)) return -1;
@@ -587,7 +587,7 @@ static int prepare(struct transaction *t, struct replacement *r, uint32_t ctx) {
      * face which happens to pass FT parsing and pixel-size setup. */
     if(!ft || !(rd(ft+8)&1u)) { error=-2913; goto owned_fail; }
     if(call(RH_FW_FONT_SET_PIXEL_SIZE,ft,
-#if (defined(RH_TARGET_P65) && RH_TARGET_P65) || (defined(RH_TARGET_1028) && RH_TARGET_1028)
+#if (defined(RH_TARGET_P65) && RH_TARGET_P65) || RH_TARGET_O66
             0,size
 #else
             size,0

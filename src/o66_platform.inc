@@ -24,9 +24,9 @@ rh_open_fn rh_platform_original(void) { return (rh_open_fn)(uintptr_t)O66_POSIX_
 int rh_platform_driver_valid(void) {
     return rh_o66_guard() && rh_o66_read_byte(O66_FS_DRIVER) == '/' &&
            word(O66_FS_DRIVER + 4u) == 0 && word(O66_FS_DRIVER + 8u) == 0 &&
-           word(O66_FS_DRIVER + 16u) == 0x0c2f88d9u &&
-           word(O66_FS_DRIVER + 20u) == 0x0c2f891du &&
-           word(O66_FS_DRIVER + 24u) == 0x0c2f896du;
+           word(O66_FS_DRIVER + 16u) == RH_FW_POSIX_OPEN_B &&
+           word(O66_FS_DRIVER + 20u) == RH_FW_POSIX_OPEN_C &&
+           word(O66_FS_DRIVER + 24u) == RH_FW_POSIX_OPEN_D;
 }
 
 static int cache_chain(uint32_t cache, uint32_t klass, unsigned key) {
@@ -46,8 +46,8 @@ static int cache_chain(uint32_t cache, uint32_t klass, unsigned key) {
             unsigned i;
             for (i = 0; i < RH_PATH; ++i) {
                 uint32_t at = p + i;
-                if (!ram(at, 1) && !(at >= 0x0c0a0000u && at < 0x0c7cae00u) &&
-                    !(at >= 0x2c0a0000u && at < 0x2c7cae00u)) return 0;
+                if (!ram(at, 1) && !(at >= RH_FLASH_XIP_START && at < RH_FLASH_XIP_END) &&
+                    !(at >= RH_FLASH_CACHED_START && at < RH_FLASH_CACHED_END)) return 0;
                 if (!rh_o66_read_byte(at)) break;
             }
             if (i == RH_PATH) return 0;

@@ -5,8 +5,8 @@ SDK=${CANOPUS_ROOT:-"$ROOT/../Canopus-Private"}
 [ "$#" -le 1 ] || { printf 'usage: build.sh [target-id]\n' >&2; exit 1; }
 TARGET_ID=${1:-xiaomi-band-11-4.100.155}
 case "$TARGET_ID" in
-    xiaomi-band-11-4.100.155|xiaomi-band-10-pro-3.101.043|xiaomi-band-11-4.100.179|redmi-watch-6-3.100.043|xiaomi-band-10-3.1.28) ;;
-    *) printf 'Unsupported native Manager target: %s (supported: Band11 .155/.179, Band10 3.1.28, Band10 Pro .043, REDMI Watch 6 .043)\n' "$TARGET_ID" >&2; exit 1 ;;
+    xiaomi-band-11-4.100.155|xiaomi-band-10-pro-3.101.043|xiaomi-band-11-4.100.179|redmi-watch-6-3.100.043|xiaomi-band-10-3.1.28|xiaomi-band-10-3.1.33) ;;
+    *) printf 'Unsupported native Manager target: %s (supported: Band11 .155/.179, Band10 3.1.28/3.1.33, Band10 Pro .043, REDMI Watch 6 .043)\n' "$TARGET_ID" >&2; exit 1 ;;
 esac
 # One complete product per exact target. Refuse stale product selectors,
 # including explicit zero, rather than silently changing their old semantics.
@@ -32,11 +32,13 @@ done
 [ -x "$CANOPUS_CLI" ] || { printf 'Build the Canopus CLI first: cargo build -p canopus-cli (in Canopus).\n' >&2; exit 1; }
 # Check the selected framework pack against our pinned AP identity before compiling.
 MANIFEST="$ROOT/Canopus.toml"
-if [ "$TARGET_ID" = xiaomi-band-10-3.1.28 ]; then
+case "$TARGET_ID" in
+xiaomi-band-10-3.1.28|xiaomi-band-10-3.1.33)
     MANIFEST=$(mktemp "$ROOT/.canopus-band10.XXXXXX")
     trap 'rm -f -- "$MANIFEST"' EXIT
     trap 'exit 1' HUP INT TERM
-fi
+    ;;
+esac
 python3 - "$ROOT" "$SDK" "$TARGET_ID" "$MANIFEST" <<'PY'
 from pathlib import Path
 import re
@@ -54,9 +56,9 @@ header_hash = ''.join(re.findall(r'0x([0-9a-fA-F]{2})\b', fingerprint[1])).lower
 if (metadata.get('target_id') != target or metadata.get('firmware_sha256') != firmware
         or not identity or identity[1] != target or header_hash != firmware):
     raise SystemExit('Framework target/firmware identity mismatch')
-if target == 'xiaomi-band-10-3.1.28':
+if target in ('xiaomi-band-10-3.1.28', 'xiaomi-band-10-3.1.33'):
     options = runpy.run_path(str(Path(root) / 'scripts/build_options.py'))
-    Path(manifest).write_text(options['band10_manifest'](Path(root), firmware))
+    Path(manifest).write_text(options['band10_manifest'](Path(root), firmware, target))
 if target == 'xiaomi-band-11-4.100.179' and metadata.get('revision', 0) < 2:
     raise SystemExit('Resource Hook .179 requires Canopus target pack revision 2 (exact visibility callable)')
 if target == 'redmi-watch-6-3.100.043' and metadata.get('revision', 0) < 3:

@@ -36,6 +36,8 @@ def source_addresses(target):
         command.append('-DRH_TARGET_1043=1')
     elif target == '1028':
         command.append('-DRH_TARGET_1028=1')
+    elif target == '1033':
+        command.append('-DRH_TARGET_1033=1')
     elif target == '155':
         command.append('-DRH_TARGET_155=1')
     command.append(str(ROOT / 'src/font_reload.c'))
@@ -76,18 +78,19 @@ class FontTargetContract(unittest.TestCase):
                     self.assertEqual(macros[name], expected)
 
     def test_face_payload_size_and_vector_drop_abi(self):
-        for target in ('139', '155', '1043', '1028'):
+        for target in ('139', '155', '1043', '1028', '1033'):
             command = [os.environ.get('CC', 'cc'), '-E', '-dM', '-x', 'c',
                        f'-DRH_TARGET_155={int(target == "155")}',
                        f'-DRH_TARGET_1043={int(target == "1043")}',
                        f'-DRH_TARGET_1028={int(target == "1028")}',
+                       f'-DRH_TARGET_1033={int(target == "1033")}',
                        str(ROOT / 'include/resource_hook_target.h')]
             source = subprocess.run(command, check=True, capture_output=True, text=True).stdout
             macros = dict(re.findall(r'^#define (RH_(?:FW_)?FR_\w+) (\d+)u?$', source, re.M))
             with self.subTest(target=target):
-                self.assertEqual(int(macros['RH_FW_FR_FACE_SIZE']), 24 if target in ('1043', '1028') else 28)
+                self.assertEqual(int(macros['RH_FW_FR_FACE_SIZE']), 24 if target in ('1043', '1028', '1033') else 28)
                 self.assertEqual(int(macros.get('RH_FW_FR_VECTOR_DROP_SECOND_ARG', 0)), int(target == '1043'))
-                if target == '1028':
+                if target in ('1028', '1033'):
                     self.assertEqual(int(macros['RH_FR_HAS_VECTOR_LABEL']), 0)
 
     def test_all_audited_addresses_for_each_target(self):

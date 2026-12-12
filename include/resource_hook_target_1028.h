@@ -1,6 +1,19 @@
 #ifndef RESOURCE_HOOK_TARGET_1028_H
 #define RESOURCE_HOOK_TARGET_1028_H
 
+#define RH_TARGET_ID_O66 "xiaomi-band-10-3.1.28"
+
+/* QuickApp registry/service identities live here so quickapp_icon.c can stay
+ * target-agnostic across the o66 family. */
+#define RH_FW_QA_SERVICE_SLOT 0x20081420u
+#define RH_FW_QA_REGISTRY_SLOT 0x20081418u
+#define RH_FW_QA_SERVICE 0x2c681f04u
+#define RH_FW_QA_LOOKUP 0x0c471b81u
+#define RH_FW_QA_PACKAGE_OFFSET 0u
+#define RH_FW_QA_ICON_OFFSET 8u
+#define RH_FW_QA_FLASH_START 0x0c0a0000u
+#define RH_FW_QA_FLASH_END 0x0c7cae00u
+
 #define RH_CALENDAR_BACKGROUND "/resource/app/perpetual_calendar/launcher_icon.bin"
 #define RH_CALENDAR_OUTPUT "/data/app/perpetual_calendar/calendar_icon.bin"
 #define RH_FW_CALENDAR_PUBLISH 0x0c29ac8du

@@ -108,13 +108,20 @@ class Target1028(unittest.TestCase):
                                     result.stdout + quickapp, re.M))
         selected = {name for name in constants if re.match(r'(?:RH_(?:FW_|LB_|CN_|CALENDAR_)|QA_)', name)}
         self.assertEqual(selected, set(evidence['macros']))
+        def expand(text, depth=0):
+            """Follow alias macros so a target-agnostic name still resolves."""
+            if depth > 8 or text not in constants:
+                return text
+            return expand(constants[text], depth + 1)
+
         for name, record in evidence['macros'].items():
             with self.subTest(macro=name):
-                actual = constants[name]
+                actual = expand(constants[name])
+                expected = expand(record['value'])
                 if re.fullmatch(r'(0x[0-9a-fA-F]+|[0-9]+)[uUlL]*', actual):
-                    self.assertEqual(int(actual.rstrip('uUlL'), 0), int(record['value'].rstrip('uUlL'), 0))
+                    self.assertEqual(int(actual.rstrip('uUlL'), 0), int(expected.rstrip('uUlL'), 0))
                 else:
-                    self.assertEqual(actual, record['value'])
+                    self.assertEqual(actual, expected)
                 for witness in record.get('witnesses', []):
                     address = int(witness['address'], 16)
                     expected = bytes.fromhex(witness['bytes'])

@@ -3,7 +3,7 @@
 #include "resource_hook_platform.h"
 #include "resource_hook_target.h"
 
-#if defined(RH_TARGET_1028) && RH_TARGET_1028 && (defined(__arm__) || defined(__thumb__))
+#if RH_TARGET_O66 && (defined(__arm__) || defined(__thumb__))
 #include "o66_calendar.inc"
 #elif defined(RH_TARGET_P65) && RH_TARGET_P65 && (defined(__arm__) || defined(__thumb__))
 #include "p65_calendar_native.inc"
@@ -249,7 +249,7 @@ int rh_calendar_native_render(const struct rh_calendar_config *c,
 void rh_p65_calendar_publish(void) {}
 int rh_p65_calendar_reset(void) { return 0; }
 #endif
-#if defined(RH_TARGET_1028) && RH_TARGET_1028
+#if RH_TARGET_O66
 int rh_o66_calendar_restore(void) { return -1; }
 #endif
 #if defined(RH_TARGET_1043) && RH_TARGET_1043

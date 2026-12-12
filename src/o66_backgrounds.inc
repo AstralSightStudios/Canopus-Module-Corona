@@ -144,9 +144,9 @@ static int o66_blur_rgb565_update(uint16_t *pixels, unsigned stride, unsigned wi
  * coordinates; snapshots and styles retain their native owners until fenced. */
 
 #define N(a,t) ((t)(uintptr_t)(a))
-#define CONTROL_CENTER_SLOT 0x200a5e18u
-#define WIDGET_PAGE_CLASS 0x2c73542cu
-#define WIDGET_PAGE_ALT_CLASS 0x2c6a69d0u
+#define CONTROL_CENTER_SLOT RH_LB_CONTROL_PRESENTER_SLOT
+#define WIDGET_PAGE_CLASS RH_LB_FONT_FALLBACK
+#define WIDGET_PAGE_ALT_CLASS RH_LB_OBJECT_CLASS
 static uint32_t object_word(const void *p,unsigned n) { return *(const volatile uint32_t *)((const uint8_t *)p+n); }
 static void *ptr(const void *p,unsigned n) { return (void *)(uintptr_t)object_word(p,n); }
 static void *native_slot(uint32_t a) { return *(void *volatile *)(uintptr_t)a; }
@@ -156,7 +156,7 @@ static unsigned children(void *p) {
     unsigned n=s ? *(const uint16_t *)(s+44) : 0;
     return n<=1024u ? n : 0;
 }
-static void *child(void *p,unsigned n) { return N(0x0c2b92f5u,void *(*)(void *,int))(p,(int)n); }
+static void *child(void *p,unsigned n) { return N(RH_LB_OBJECT_GET_CHILD,void *(*)(void *,int))(p,(int)n); }
 static int visible(void *p) {
     for(unsigned i=0;p && i<32;i++,p=ptr(p,4))
         if(deleting(p) || (object_word(p,44)&1u)) return 0;
@@ -172,7 +172,7 @@ static void deleted(void *e) {
         ptr(e,0)==ptr(e,4) && g && g->deleted) g->deleted(g->cookie,ptr(e,0));
 }
 static int o66_bg_guard(void *p,struct o66_bg_guard *g) {
-    return N(0x0c2b7c41u,void *(*)(void *,void (*)(void *),unsigned,void *))(p,deleted,35u,g)!=0;
+    return N(RH_LB_OBJECT_EVENT_ADD,void *(*)(void *,void (*)(void *),unsigned,void *))(p,deleted,35u,g)!=0;
 }
 static void *watched_face,*identity_face;
 static uintptr_t identity_engine,identity_selection;
@@ -199,14 +199,14 @@ static void scan(void *p,unsigned depth,void (*found)(void *,unsigned)) {
     uint32_t cls;
     if(!p || depth>24 || !budget || deleting(p)) return;
     budget--;
-    if(p==native_slot(0x200b28e4u)) {
+    if(p==native_slot(RH_LB_WATCHFACE_ROOT)) {
         live_face=p;
         if(watched_face!=p &&
-           N(0x0c2b7c41u,void *(*)(void *,void (*)(void *),unsigned,void *))(p,face_event,0,0))
+           N(RH_LB_OBJECT_EVENT_ADD,void *(*)(void *,void (*)(void *),unsigned,void *))(p,face_event,0,0))
             watched_face=p;
     }
-    if(p==native_slot(0x200aad48u) || p==native_slot(0x200ab370u)) found(p,RH_O66_LAUNCHER);
-    else if(p==native_slot(0x200aad34u)) found(p,RH_O66_NOTIFICATIONS);
+    if(p==native_slot(RH_LB_MAIN_ROOT_SLOT) || p==native_slot(RH_LB_MORE_ROOT_SLOT)) found(p,RH_O66_LAUNCHER);
+    else if(p==native_slot(RH_LB_MAIN_OWNER)) found(p,RH_O66_NOTIFICATIONS);
     else if(p==native_slot(CONTROL_CENTER_SLOT)) found(p,RH_O66_CONTROL);
     else {
         cls=object_word(p,0);
@@ -218,9 +218,9 @@ static void scan(void *p,unsigned depth,void (*found)(void *,unsigned)) {
 static void o66_bg_discover(void (*found)(void *,unsigned)) {
     uint32_t d;unsigned count=0;
     live_face=0;
-    if(*(volatile uint32_t *)(uintptr_t)0x200a23f4u!=784u) return;
+    if(*(volatile uint32_t *)(uintptr_t)RH_LB_DISPLAY_EVENT_LIST!=784u) return;
     budget=4096;
-    for(d=*(volatile uint32_t *)(uintptr_t)0x200a23f8u;d && count++<4 && budget;
+    for(d=*(volatile uint32_t *)(uintptr_t)RH_LB_SPEC_CHILD_COUNT;d && count++<4 && budget;
         d=object_word((void *)(uintptr_t)d,788)) {
         void *screens=ptr((void *)(uintptr_t)d,684);
         unsigned n=object_word((void *)(uintptr_t)d,712);
@@ -256,12 +256,12 @@ static int attach(void *p,void *style) {
     for(i=0;i<n && e[i*2]!=(uint32_t)(uintptr_t)style;i++) {}
     if(i==n) {
         if(n>=63) return 0;
-        N(0x0c2bc785u,void (*)(void *,void *,uint32_t))(p,style,0);
+        N(RH_LB_OBJECT_ADD_STYLE,void (*)(void *,void *,uint32_t))(p,style,0);
         n=styles(p);e=ptr(p,12);
         for(i=0;i<n && e[i*2]!=(uint32_t)(uintptr_t)style;i++) {}
     }
     if(i==n) return 0;
-    if(o66_bg_style_priority(e,n,i)) N(0x0c2bbe6du,void (*)(void *,unsigned,unsigned))(p,0,255);
+    if(o66_bg_style_priority(e,n,i)) N(RH_FW_OBJECT_STYLE_REFRESH,void (*)(void *,unsigned,unsigned))(p,0,255);
     return 1;
 }
 static void draw(void *layer,const void *source,const int32_t *area) {
@@ -275,10 +275,10 @@ static void draw(void *layer,const void *source,const int32_t *area) {
         if(clip[i+2]>screen[i+2]) clip[i+2]=screen[i+2];
     }
     if(clip[0]>clip[2] || clip[1]>clip[3]) return;
-    N(0x0c2c2c27u,void (*)(void *))(dsc);
+    N(RH_LB_DRAW_IMAGE_INIT,void (*)(void *))(dsc);
     dsc[7]=(uint32_t)(uintptr_t)source;
     for(unsigned i=0;i<4;i++) ((int32_t *)layer)[6+i]=clip[i];
-    N(0x0c2c38d1u,void (*)(void *,const void *,const void *))(layer,dsc,screen);
+    N(RH_CN_DRAW_IMAGE,void (*)(void *,const void *,const void *))(layer,dsc,screen);
     for(unsigned i=0;i<4;i++) ((int32_t *)layer)[6+i]=saved[i];
 }
 static void event(void *e) {
@@ -300,7 +300,7 @@ static void event(void *e) {
 }
 static void o66_bg_collect(void) {
     for(unsigned i=0;i<32;i++) if(tokens[i].used && tokens[i].dead) {
-        N(0x0c32e235u,void (*)(void *))(tokens[i].style);
+        N(RH_LB_STYLE_RESET,void (*)(void *))(tokens[i].style);
         tokens[i].used=tokens[i].dead=0;tokens[i].guard=0;
     }
 }
@@ -311,12 +311,12 @@ static void *o66_bg_image(void *p,const void *source,struct o66_bg_guard *g,int 
     for(i=0;i<32 && tokens[i].used;i++) {}
     if(i==32) return 0;
     struct token *t=&tokens[i];t->used=1;t->dead=0;t->owner=p;t->source=source;t->guard=g;t->fixed=fixed;t->positioned=0;
-    N(0x0c32e229u,void (*)(void *))(t->style);
-    N(0x0c328239u,void (*)(void *,unsigned,uint32_t))(t->style,40,fixed ? 0u : (uint32_t)(uintptr_t)source);
-    N(0x0c328239u,void (*)(void *,unsigned,uint32_t))(t->style,41,255);
-    N(0x0c328239u,void (*)(void *,unsigned,uint32_t))(t->style,29,0);
-    if(!N(0x0c2b7c41u,void *(*)(void *,void (*)(void *),unsigned,void *))(p,event,0,t)) {
-        N(0x0c32e235u,void (*)(void *))(t->style);t->used=0;t->owner=0;return 0;
+    N(RH_LB_STYLE_INIT,void (*)(void *))(t->style);
+    N(RH_LB_STYLE_SET_PROP,void (*)(void *,unsigned,uint32_t))(t->style,40,fixed ? 0u : (uint32_t)(uintptr_t)source);
+    N(RH_LB_STYLE_SET_PROP,void (*)(void *,unsigned,uint32_t))(t->style,41,255);
+    N(RH_LB_STYLE_SET_PROP,void (*)(void *,unsigned,uint32_t))(t->style,29,0);
+    if(!N(RH_LB_OBJECT_EVENT_ADD,void *(*)(void *,void (*)(void *),unsigned,void *))(p,event,0,t)) {
+        N(RH_LB_STYLE_RESET,void (*)(void *))(t->style);t->used=0;t->owner=0;return 0;
     }
     if(!attach(p,t->style)) { o66_bg_delete(t);return 0; }
     return t;
@@ -333,21 +333,21 @@ static void o66_bg_delete(void *handle) {
     struct token *t=handle;
     if(!t || !t->used) return;
     if(t->owner) {
-        N(0x0c2bc5d9u,void (*)(void *,void *,uint32_t,uint32_t))(t->owner,t->style,0,0);
-        N(0x0c2b7cf1u,int (*)(void *,void (*)(void *)))(t->owner,event);
+        N(RH_LB_OBJECT_REMOVE_STYLE,void (*)(void *,void *,uint32_t,uint32_t))(t->owner,t->style,0,0);
+        N(RH_LB_OBJECT_EVENT_REMOVE,int (*)(void *,void (*)(void *)))(t->owner,event);
     }
-    N(0x0c32e235u,void (*)(void *))(t->style);
+    N(RH_LB_STYLE_RESET,void (*)(void *))(t->style);
     t->owner=0;t->used=t->dead=0;t->guard=0;
 }
 static void o66_bg_opacity(void *p,int apply) {
     if(!transparent_ready) {
-        N(0x0c32e229u,void (*)(void *))(transparent);
-        N(0x0c328239u,void (*)(void *,unsigned,uint32_t))(transparent,29,0);
-        N(0x0c328239u,void (*)(void *,unsigned,uint32_t))(transparent,41,0);
+        N(RH_LB_STYLE_INIT,void (*)(void *))(transparent);
+        N(RH_LB_STYLE_SET_PROP,void (*)(void *,unsigned,uint32_t))(transparent,29,0);
+        N(RH_LB_STYLE_SET_PROP,void (*)(void *,unsigned,uint32_t))(transparent,41,0);
         transparent_ready=1;
     }
     if(apply) (void)attach(p,transparent);
-    else N(0x0c2bc5d9u,void (*)(void *,void *,uint32_t,uint32_t))(p,transparent,0,0);
+    else N(RH_LB_OBJECT_REMOVE_STYLE,void (*)(void *,void *,uint32_t,uint32_t))(p,transparent,0,0);
 }
 static int source_visible(void) {
     const int32_t *a;
@@ -358,7 +358,7 @@ static int source_visible(void) {
 static void *o66_bg_snapshot(void) {
     if(!source_visible()) return 0;
     snapshotting=1;
-    void *result=N(0x0c46bd6du,void *(*)(void *,unsigned))(live_face,18);
+    void *result=N(RH_CN_SNAPSHOT,void *(*)(void *,unsigned))(live_face,18);
     snapshotting=0;
     return result;
 }
@@ -370,15 +370,15 @@ static unsigned o66_bg_take_activity(void) {
 static uintptr_t o66_bg_source(void) {
     uintptr_t engine,selection;
     if(!source_visible()) return 0;
-    engine=(uintptr_t)native_slot(0x200b2abcu);selection=(uintptr_t)native_slot(0x200aada0u);
+    engine=(uintptr_t)native_slot(RH_LB_WATCHFACE_CACHE);selection=(uintptr_t)native_slot(RH_LB_MAIN_LIST);
     if(identity_face!=live_face || identity_engine!=engine || identity_selection!=selection) {
         if(!++epoch) ++epoch;
         identity_face=live_face;identity_engine=engine;identity_selection=selection;
     }
     return epoch;
 }
-static int o66_bg_fence(void) { return N(0x0c55ad25u,int (*)(void))(); }
-static void o66_bg_release(void *p) { N(0x0c46bde5u,void (*)(void *))(p); }
+static int o66_bg_fence(void) { return N(RH_CN_GPU_FINISH,int (*)(void))(); }
+static void o66_bg_release(void *p) { N(RH_CN_SNAPSHOT_FREE,void (*)(void *))(p); }
 static int o66_bg_filter(void *p,uint64_t *signature,const uint64_t *previous) {
     unsigned w=*(const uint16_t *)((const uint8_t *)p+4),h=*(const uint16_t *)((const uint8_t *)p+6);
     unsigned stride=*(const uint16_t *)((const uint8_t *)p+8),size=object_word(p,12);
@@ -389,14 +389,14 @@ static int o66_bg_filter(void *p,uint64_t *signature,const uint64_t *previous) {
     if(!scratch) return 0;
     /* Match the native GPU-to-CPU readback boundary before touching pixels. */
     typedef void (*readback_fn)(void *,uint32_t,unsigned,unsigned);
-    readback_fn readback=(readback_fn)native_slot(0x200a24d4u);
+    readback_fn readback=(readback_fn)native_slot(RH_LB_FR_DRAW_SLOT);
     if(readback) readback(pixels,size,18,0);
     int result=o66_blur_rgb565_update(pixels,stride/2,w,h,scratch,signature,previous);
     rh_platform_free(scratch);
     if(result!=1) return result;
     /* Native VG command submission uses this bounded cache operation. */
     for(unsigned offset=0;offset<stride*h;offset+=0x8000u)
-        N(0x0c5615f9u,void (*)(void *,unsigned))((uint8_t *)pixels+offset,stride*h-offset);
+        N(RH_CN_VG_CACHE_SUBMIT,void (*)(void *,unsigned))((uint8_t *)pixels+offset,stride*h-offset);
 #if defined(__arm__) || defined(__thumb__)
     __asm__ volatile("dsb sy" ::: "memory");
 #endif

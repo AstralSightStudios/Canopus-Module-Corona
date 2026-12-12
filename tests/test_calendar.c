@@ -13,7 +13,8 @@ static unsigned cursor;
 static struct rh_calendar_date now = {2026, 10, 6, 1, 0};
 static const char *last_output, *logical_cache;
 static unsigned fail_retire_at;
-#if defined(RH_TARGET_1028) && RH_TARGET_1028
+#if (defined(RH_TARGET_1028) && RH_TARGET_1028) || \
+    (defined(RH_TARGET_1033) && RH_TARGET_1033)
 static int stock_requested, stock_fail;
 static unsigned restores;
 int rh_o66_calendar_restore(void) {
@@ -55,7 +56,8 @@ int rh_platform_calendar_retire(const struct rh_calendar_config *c) {
 void rh_platform_calendar_publish(void) {
     int redirected = rh_calendar_redirect(&RH_CALENDAR_OUTPUT_PATH[1]) != NULL;
     assert(!locked && !logical_cache);
-#if defined(RH_TARGET_1028) && RH_TARGET_1028
+#if (defined(RH_TARGET_1028) && RH_TARGET_1028) || \
+    (defined(RH_TARGET_1033) && RH_TARGET_1033)
     assert(redirected != stock_requested);
 #else
     assert(redirected);
@@ -121,14 +123,16 @@ int main(void) {
     assert(!rh_calendar_redirect(&RH_CALENDAR_OUTPUT_PATH[1]));
     file = "malformed\n";
     assert(rh_calendar_start() == -2153);
-#if defined(RH_TARGET_1028) && RH_TARGET_1028
+#if (defined(RH_TARGET_1028) && RH_TARGET_1028) || \
+    (defined(RH_TARGET_1033) && RH_TARGET_1033)
     assert(!rh_calendar_pending());
 #else
     assert(rh_calendar_pending());
 #endif
     assert(!rh_calendar_redirect(&RH_CALENDAR_OUTPUT_PATH[1]));
     file = NULL;
-#if defined(RH_TARGET_1028) && RH_TARGET_1028
+#if (defined(RH_TARGET_1028) && RH_TARGET_1028) || \
+    (defined(RH_TARGET_1033) && RH_TARGET_1033)
     assert(!rh_calendar_start() && !rh_calendar_pending());
     assert(!rh_calendar_poll() && !renders && !publishes && !restores);
     file = "version=1\nday\ttext\ttop_mid\t0\t34\t48\t000000\t0\n";
@@ -176,7 +180,8 @@ int main(void) {
     date_fail = 0;
     assert(!rh_calendar_poll() && renders == before);
     assert(retires == 2 * renders - 1 && allocs == frees + 1); /* Only active config is retained. */
-#if defined(RH_TARGET_1028) && RH_TARGET_1028
+#if (defined(RH_TARGET_1028) && RH_TARGET_1028) || \
+    (defined(RH_TARGET_1033) && RH_TARGET_1033)
     file = NULL;
     assert(!rh_calendar_stage(&candidate) && !rh_calendar_commit(candidate));
     stock_requested = stock_fail = 1;

@@ -10,8 +10,12 @@ P67_TARGET = 'xiaomi-band-10-pro-3.101.043'
 P65_TARGET = 'redmi-watch-6-3.100.043'
 
 
-def band10_manifest(root, firmware):
-    target = 'xiaomi-band-10-3.1.28'
+BAND10_TARGETS = ('xiaomi-band-10-3.1.28', 'xiaomi-band-10-3.1.33')
+
+
+def band10_manifest(root, firmware, target='xiaomi-band-10-3.1.28'):
+    if target not in BAND10_TARGETS:
+        raise ValueError(f'Not a Band 10 exact target: {target}')
     profile = tomllib.loads((root / 'targets' / target / 'build.toml').read_text())
     if profile['firmware_sha256'] != firmware:
         raise ValueError('Band 10 build profile firmware mismatch')
@@ -64,7 +68,7 @@ def target_build_environment(target, environ):
 def background_metadata(targets, diagnostics=False):
     surfaces = ['launcher', 'control_center', 'notifications']
     p67 = P67_TARGET in targets
-    if p67 or P65_TARGET in targets or 'xiaomi-band-10-3.1.28' in targets:
+    if p67 or P65_TARGET in targets or any(t in targets for t in BAND10_TARGETS):
         surfaces.append('widgets')
     return {
         'background_targets': surfaces,
@@ -91,6 +95,6 @@ def feature_metadata(targets):
         'target_features': features,
         'font_reload': font_reload,
         'font_reload_device_status': ('UNSUPPORTED' if not font_reload else
-            'NOT_PROBED' if P65_TARGET in targets or any(target.endswith(('4.100.177', '4.100.179', '3.1.28')) for target in targets)
+            'NOT_PROBED' if P65_TARGET in targets or any(target.endswith(('4.100.177', '4.100.179', '3.1.28', '3.1.33')) for target in targets)
             else 'USER_REPORTED_PASS'),
     }

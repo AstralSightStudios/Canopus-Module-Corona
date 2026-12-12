@@ -31,7 +31,8 @@ def firmware_test_commands(target, python):
     if target == 'xiaomi-band-11-4.100.179':
         # Selected native calendar instructions and the compiled adapter only.
         return [('test_calendar_native', [python, str(ROOT / 'tests/test_calendar_native.py')])]
-    if target in ('xiaomi-band-11-4.100.177', 'xiaomi-band-10-3.1.28'):
+    if target in ('xiaomi-band-11-4.100.177', 'xiaomi-band-10-3.1.28',
+                  'xiaomi-band-10-3.1.33'):
         # Existing native harnesses contain only .139/.155/.043/P65 address maps.
         return []
     if target == 'xiaomi-band-10-pro-3.101.043':

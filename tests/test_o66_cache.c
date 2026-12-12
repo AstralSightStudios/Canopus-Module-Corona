@@ -6,7 +6,9 @@
 #include "resource_hook_background.h"
 
 enum {
-    HEADER_SLOT = 0x200a24f0, IMAGE_SLOT = 0x200a24ec,
+    /* Slot addresses come from the exact target header so one model serves
+     * every o66 firmware. */
+    HEADER_SLOT = RH_FW_HEADER_CACHE_SLOT, IMAGE_SLOT = RH_FW_IMAGE_CACHE_SLOT,
     HEADER = 0x20001000, IMAGE = 0x20001100,
     HEAD = 0x20001200, TAIL = 0x20001220,
     RB = 0x20001300, DATA = 0x20001400, PATH = 0x20001500,
@@ -71,8 +73,8 @@ int rh_calendar_image_path(char *out, const char *name) { (void)out; (void)name;
 
 static void setup(void) {
     memset(memory, 0, sizeof(memory));
-    put(HEADER, 0x2c6d453c);
-    put(IMAGE, 0x2c6d4564);
+    put(HEADER, RH_FW_HEADER_CACHE_CLASS);
+    put(IMAGE, RH_FW_IMAGE_CACHE_CLASS);
     put(HEADER + 4, 24); put(HEADER + 44, 4);
     put(IMAGE + 4, 24); put(IMAGE + 44, 4);
     put(HEADER + 48, HEAD); put(HEADER + 52, TAIL);
@@ -89,15 +91,20 @@ int main(int argc, char **argv) {
     assert(argc == 2);
     FILE *file = fopen(argv[1], "rb");
     assert(file);
-    assert(fread(firmware, 1, sizeof(firmware), file) == 0x72ae00u);
+    /* The AP image length differs per exact firmware; read what is there. */
+    size_t length = fread(firmware, 1, sizeof(firmware), file);
+    assert(length > 0x700000u && length <= sizeof(firmware));
+    (void)length;
     assert(fclose(file) == 0);
     struct rh_mapping_view view = rh_rules_view(rules, 1);
     assert(rh_o66_guard());
     setup();
-    firmware[0x0c31e6bc - FLASH] ^= 1;
+    /* Any single byte of a guarded entry must break the identity check. */
+    const uint32_t guarded = RH_CN_INVALIDATE_BUF & ~1u;
+    firmware[guarded - FLASH] ^= 1;
     assert(!rh_o66_guard());
     assert(rh_platform_retire_mapped_images(&view) == -1 && drops == 0);
-    firmware[0x0c31e6bc - FLASH] ^= 1;
+    firmware[guarded - FLASH] ^= 1;
     assert(rh_platform_retire_mapped_images(&view) == 0 && drops == 1);
     assert(rh_o66_test_word(HEADER + 48) == HEAD);
     assert(rh_platform_retire_mapped_images(&view) == 0 && drops == 1);

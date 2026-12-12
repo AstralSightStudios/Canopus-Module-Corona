@@ -12,6 +12,7 @@ TARGET_FLAGS = {
     'xiaomi-band-11-4.100.179': ['-DRH_TARGET_179=1'],
     'xiaomi-band-10-pro-3.101.043': ['-DRH_TARGET_1043=1'],
     'xiaomi-band-10-3.1.28': ['-DRH_TARGET_1028=1'],
+    'xiaomi-band-10-3.1.33': ['-DRH_TARGET_1033=1'],
     'redmi-watch-6-3.100.043': ['-DRH_TARGET_P65=1'],
 }
 

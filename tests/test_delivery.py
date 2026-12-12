@@ -57,6 +57,7 @@ class FirmwareSelection(unittest.TestCase):
     def test_new_targets_have_no_unrelated_firmware_suites(self):
         self.assertEqual(self.suites('xiaomi-band-11-4.100.177'), {})
         self.assertEqual(self.suites('xiaomi-band-10-3.1.28'), {})
+        self.assertEqual(self.suites('xiaomi-band-10-3.1.33'), {})
         self.assertEqual(set(self.suites('xiaomi-band-11-4.100.179')), {'test_calendar_native'})
         self.assertEqual(set(self.suites('redmi-watch-6-3.100.043')), {'firmware_p65', 'firmware_p65_features', 'firmware_p65_font', 'test_p65_calendar_native', 'test_p65_blur'})
 
@@ -195,11 +196,11 @@ class Delivery(unittest.TestCase):
         self.assertEqual(metadata['physical_device'], 'NOT_PROBED')
         p65 = TARGET == 'redmi-watch-6-3.100.043'
         self.assertEqual(metadata['font_reload_device_status'],
-                         'NOT_PROBED' if p65 or TARGET.endswith(('4.100.177', '4.100.179', '3.1.28')) else 'USER_REPORTED_PASS')
+                         'NOT_PROBED' if p65 or TARGET.endswith(('4.100.177', '4.100.179', '3.1.28', '3.1.33')) else 'USER_REPORTED_PASS')
         self.assertEqual(metadata['receipt_format_version'], 2)
         self.assertEqual(metadata['format'], 'elf-cmi2')
         self.assertTrue(metadata['font_reload'])
-        if p65 or TARGET == 'xiaomi-band-10-3.1.28':
+        if p65 or TARGET in ('xiaomi-band-10-3.1.28', 'xiaomi-band-10-3.1.33'):
             self.assertEqual(metadata['target_features'][TARGET], {
                 'font_reload': True, 'native_backgrounds': True,
                 'calendar': True, 'device_status': 'NOT_PROBED',
@@ -223,7 +224,7 @@ class Delivery(unittest.TestCase):
         source = ROOT / 'targets' / TARGET
         expected = [item for item in source.iterdir()
                     if item.is_file() and item.suffix in ('.json', '.md')]
-        if TARGET != 'redmi-watch-6-3.100.043' and not TARGET.endswith(('4.100.177', '4.100.179', '3.1.28')):
+        if TARGET != 'redmi-watch-6-3.100.043' and not TARGET.endswith(('4.100.177', '4.100.179', '3.1.28', '3.1.33')):
             self.assertTrue(any(item.name.startswith('font-reload') for item in expected))
         for item in expected:
             self.assertEqual((PAYLOAD / 'evidence' / item.name).read_bytes(), item.read_bytes())

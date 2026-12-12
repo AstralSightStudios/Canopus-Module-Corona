@@ -7,7 +7,7 @@ TARGET_ID=${1:?usage: build-install-payload.sh target-id NEW-output-dir}
 OUT=${2:?usage: build-install-payload.sh target-id NEW-output-dir}
 [ "$#" -eq 2 ] || { printf 'Expected target-id and new output directory.\n' >&2; exit 1; }
 case "$TARGET_ID" in
-    xiaomi-band-10-3.1.28|xiaomi-band-11-4.100.179|xiaomi-band-11-4.100.177|xiaomi-band-11-4.100.139|xiaomi-band-11-4.100.155|xiaomi-band-10-pro-3.101.043|redmi-watch-6-3.100.043) ;;
+    xiaomi-band-10-3.1.28|xiaomi-band-10-3.1.33|xiaomi-band-11-4.100.179|xiaomi-band-11-4.100.177|xiaomi-band-11-4.100.139|xiaomi-band-11-4.100.155|xiaomi-band-10-pro-3.101.043|redmi-watch-6-3.100.043) ;;
     *) printf 'Unsupported target: %s\n' "$TARGET_ID" >&2; exit 1 ;;
 esac
 [ ! -e "$OUT" ] && [ ! -L "$OUT" ] || { printf 'Output already exists; use a new directory: %s\n' "$OUT" >&2; exit 1; }
@@ -61,7 +61,7 @@ with tempfile.TemporaryDirectory(prefix='canopus-project-', dir=stage) as tempor
     artifact = project / 'build' / target / (module['id'] + '.elf')
     artifact.parent.mkdir(parents=True)
     shutil.copyfile(root / 'build' / target / artifact.name, artifact)
-    if target == 'xiaomi-band-10-3.1.28':
+    if target in ('xiaomi-band-10-3.1.28', 'xiaomi-band-10-3.1.33'):
         # Only `canopus build` reads scoped manifest constants. Bind the staged
         # artifact to the verified copy produced by this invocation of build.sh.
         if artifact.read_bytes() != (root / 'build/resource-hook.elf').read_bytes():
