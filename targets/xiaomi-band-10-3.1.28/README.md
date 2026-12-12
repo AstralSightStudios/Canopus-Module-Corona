@@ -24,7 +24,7 @@ resolution is `212 x 520` (`0xd4 x 0x208`), running LVGL 9.1 (`o66_cn`).
 | More-page root/cache | `0x200ab370`, `0x200ab49c` | More-page list creation and update |
 | Control-center root slot | `0x200a5e18` | `app_control_page_create` (`0x0c293791`); holds root directly (`bg_child(root)` uses base class `0x2c6a6a60`) |
 | Notification container/list | `0x200aad4c`, `0x200ac808` | Notification dispatcher and list class `0x2c6d214c` |
-| QuickApp registry / service | `0x20081418`, `0x20081420`, `0x0c471b81` | Service `0x2c681f04`, node `+0` package, `+8` icon |
+| QuickApp registry / service | `0x20081418`, `0x20081420`, `0x0c471b81` | Service `0x2c681f04`, app record `+8` package, `+12` icon |
 | FreeType context / font manager | `0x200a25c8`, `0x200a25d4` | `lv_freetype_font_init`/`delete`, `24`B face key, bitmap/outline callbacks (`+24` event, `+28` face cache, `556` idle list) |
 | BES D-cache maintenance | `0x0c4e0e11`, `0x0c4e0c59` | 3-arg `hal_cache_sync(id, addr, len)` (`0xFFFFFFFFu` cleans all) and `hal_cache_invalidate(id, addr, len)` |
 
@@ -48,5 +48,7 @@ identities only. Automatic UI restart is disabled for this target.
 
 The shared font transaction uses the 32-byte FreeType context, 24-byte face
 key and 784-byte display layout. QuickApp lookup follows the service table
-at offset 12. The target-specific host suites model ownership and failures.
+at offset 12. Canopus publishes a RAM copy of the 34-entry activity table
+when registering a module launcher. Only index 13 (app classification) may
+differ. Mirage confirms that two list links precede the app record strings.
 The PR author's hardware results apply to the original PR build only.

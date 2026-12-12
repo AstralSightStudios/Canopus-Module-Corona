@@ -76,9 +76,12 @@ The 13 members of the LVGL/POSIX global cluster keep their exact relative
 layout (`-0x14` through `+0x1d0` from the display slot). The host suite asserts
 this as a block, because a single wrong slot would still look plausible alone.
 
-`QA_SERVICE` now points at `0x2c68acd8`, which is also the activity dispatch
-table base recorded by the Canopus 3.1.33 pack. Both records agree, and the
-QuickApp service is reached through the slot rather than through the table base.
+In Mirage, activating Corona changes the activity dispatch slot at
+`0x20081750` from `0x2c68acd8` to a RAM copy of the 34-entry table. Canopus
+replaces index 13 (app classification). The adapter verifies all other entries
+against the firmware table and calls the pinned package lookup at index 3.
+The app record starts with two list links. The strings at +8 and +12 resolve
+to `com.canopus.module.corona` and `/data/canopus/m.corona/assets/logo.bin`.
 
 ## Corona integration
 

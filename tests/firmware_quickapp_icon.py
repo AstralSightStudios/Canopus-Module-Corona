@@ -54,14 +54,14 @@ TARGETS = {
     '1028': dict(service=0x2c681f04, lookup=0xc471b80, registry_lookup=0xc44c244,
                  hash=0xc44b290, bucket_search=0xc44b62c, strcmp=0xc4e10a0,
                  strcmp_rom=0x0026c094, service_slot=0x20081420, registry_slot=0x20081418,
-                 package_offset=0, icon_offset=8, root='/data/quickapp/app/',
+                 package_offset=8, icon_offset=12, root='/data/quickapp/app/',
                  flash_low=0x0c0a0000, flash_high=0x0c7cae00, flash_base=0x0c0a0000,
                  target='xiaomi-band-10-3.1.28',
                  sha256='fb726472416e99ba11d1c20ce8f0d4f0831a6e9a673d63bb5918e2c3921d8845'),
     '1033': dict(service=0x2c68acd8, lookup=0xc471ef8, registry_lookup=0xc44cac8,
                  hash=0xc44b7fe, bucket_search=0xc44c062, strcmp=0xc4e1268,
                  strcmp_rom=0x0026c094, service_slot=0x20081750, registry_slot=0x20081748,
-                 package_offset=0, icon_offset=8, root='/data/quickapp/app/',
+                 package_offset=8, icon_offset=12, root='/data/quickapp/app/',
                  flash_low=0x0c0a0000, flash_high=0x0c7cca70, flash_base=0x0c0a0000,
                  target='xiaomi-band-10-3.1.33',
                  sha256='f8d5e314c6297e43d24078c5dc1f3b7205612d9a49f8d29d2ec45a2f959b9df7'),
@@ -308,6 +308,38 @@ class QuickAppIconNative(unittest.TestCase):
                 self.assertTrue(any(a == b == PACKAGE.encode() for a, b in self.comparisons))
                 self.assertEqual(bytes(self.u.mem_read(self.output, len(self.path) + 1)),
                                  self.path.encode() + b'\0')
+
+    def test_o66_canopus_dispatch_and_launcher_record(self):
+        package = 'com.canopus.module.corona'
+        path = '/data/canopus/m.corona/assets/logo.bin'
+        for version in ('1028', '1033'):
+            if version not in self.firmware:
+                continue
+            with self.subTest(version=version):
+                self.machine(version, package=package, identity=package, path=path)
+                # Mirage launcher record: two list links before the strings.
+                self.word(self.app, self.app)
+                self.word(self.app + 4, self.app)
+                self.assertEqual(self.word(self.app + 8), self.identity)
+                self.assertEqual(self.word(self.app + 12), self.icon)
+                table = self.target['service']
+                copy = self.mem(34 * 4)
+                self.u.mem_write(copy, bytes(self.u.mem_read(table, 34 * 4)))
+                self.word(copy + 13 * 4, 0x1c380001)  # Canopus app classifier
+                self.word(self.target['service_slot'], copy)
+                self.assertEqual(self.call(), 1)
+                self.assertTrue(self.native_called())
+                self.assertEqual(bytes(self.u.mem_read(self.output, len(path) + 1)),
+                                 path.encode() + b'\0')
+                for index in (3, 0, 33):
+                    self.word(copy + index * 4, 0)
+                    self.assertEqual(self.call(), -1)
+                    self.assertFalse(self.native_called())
+                    self.word(copy + index * 4, self.word(table + index * 4))
+                for bad in (copy + 1, 0x3cfffffc):
+                    self.word(self.target['service_slot'], bad)
+                    self.assertEqual(self.call(), -1)
+                    self.assertFalse(self.native_called())
 
     def test_absent_uninitialized_and_exact_service_guards(self):
         for version in self.firmware:

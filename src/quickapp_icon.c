@@ -104,6 +104,24 @@ static int ram(uint32_t p, uint32_t n) {
 #endif
            ;
 }
+static int valid_service(uint32_t service) {
+    if (word(QA_SERVICE + 12u) != QA_LOOKUP) return 0;
+    if (service == QA_SERVICE) return 1;
+#if RH_TARGET_O66
+    /* Canopus module_activity_dispatch_install copies the firmware table
+     * into RAM and replaces only the app classifier. The lookup at index 3
+     * must still match the ROM table; we only call the pinned QA_LOOKUP. */
+    enum { entries = 34, classifier = 13 };
+    if ((service & 3u) || !ram(service, entries * 4u)) return 0;
+    for (uint32_t i = 0; i < entries; ++i) {
+        if (i != classifier && word(service + i * 4u) != word(QA_SERVICE + i * 4u))
+            return 0;
+    }
+    return 1;
+#else
+    return 0;
+#endif
+}
 #ifndef QA_FLASH_START
 enum { QA_FLASH_START = 0x0c0c0000u };
 #endif
@@ -214,8 +232,7 @@ int rh_platform_quickapp_icon_path(const char *package, char out[RH_PATH]) {
     if (n == RH_PATH) return -1;
     service = word(QA_SERVICE_SLOT);
     if (!service) return 0;
-    /* Never dereference a substituted table or call an unverified callback. */
-    if (service != QA_SERVICE || word(QA_SERVICE + 12u) != QA_LOOKUP) return -1;
+    if (!valid_service(service)) return -1;
     map = word(QA_REGISTRY_SLOT);
     if (!map) return 0;
     registry = registry_valid(map, package, identity);

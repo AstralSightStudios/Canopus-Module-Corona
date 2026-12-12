@@ -17,11 +17,11 @@ PACKAGE = b'org.example.clock'
 TARGETS = {
     '1028': dict(service=0x2c681f04, lookup=0x0c471b81,
                  service_slot=0x20081420, registry_slot=0x20081418,
-                 package_offset=0, icon_offset=8, root=b'/data/quickapp/app/',
+                 package_offset=8, icon_offset=12, root=b'/data/quickapp/app/',
                  flash_low=0x0c0a0000, flash_high=0x0c7cae00),
     '1033': dict(service=0x2c68acd8, lookup=0x0c471ef9,
                  service_slot=0x20081750, registry_slot=0x20081748,
-                 package_offset=0, icon_offset=8, root=b'/data/quickapp/app/',
+                 package_offset=8, icon_offset=12, root=b'/data/quickapp/app/',
                  flash_low=0x0c0a0000, flash_high=0x0c7cca70),
     'P65': dict(service=0x3c350b30, lookup=0x1c15165d,
                 service_slot=0x3c3cf934, registry_slot=0x3c3cf92c,

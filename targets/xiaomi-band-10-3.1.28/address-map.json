@@ -22,7 +22,7 @@
    ]
   },
   "QA_ICON_OFFSET": {
-   "value": "8u"
+   "value": "12u"
   },
   "QA_LOOKUP": {
    "value": "0x0c471b81u",
@@ -36,7 +36,7 @@
    ]
   },
   "QA_PACKAGE_OFFSET": {
-   "value": "0u"
+   "value": "8u"
   },
   "QA_REGISTRY_SLOT": {
    "value": "0x20081418u"
@@ -1065,7 +1065,7 @@
   },
   "RH_FW_QA_ICON_OFFSET": {
    "alias_of": "QA_ICON_OFFSET",
-   "value": "8u"
+   "value": "12u"
   },
   "RH_FW_QA_LOOKUP": {
    "alias_of": "QA_LOOKUP",
@@ -1081,7 +1081,7 @@
   },
   "RH_FW_QA_PACKAGE_OFFSET": {
    "alias_of": "QA_PACKAGE_OFFSET",
-   "value": "0u"
+   "value": "8u"
   },
   "RH_FW_QA_REGISTRY_SLOT": {
    "alias_of": "QA_REGISTRY_SLOT",
