@@ -9,6 +9,7 @@ import io
 import json
 import os
 from pathlib import Path
+import runpy
 import subprocess
 import sys
 import tempfile
@@ -23,8 +24,47 @@ BAND177 = 'xiaomi-band-11-4.100.177'
 BAND179 = 'xiaomi-band-11-4.100.179'
 P67 = 'xiaomi-band-10-pro-3.101.043'
 P65 = 'redmi-watch-6-3.100.043'
+O66 = 'xiaomi-band-10-3.1.28'
 # Package name tracks the module manifest so a version bump never desyncs this test.
 PACKAGE = 'corona-%s.canopus' % tomllib.loads((ROOT / 'Canopus.toml').read_text())['module']['version']
+
+
+class PreviewBuild(unittest.TestCase):
+    def test_preview_manifest_and_firmware_pin(self):
+        build = runpy.run_path(str(ROOT / 'scripts/build_options.py'))
+        profile = ROOT / 'targets' / O66 / 'preview.toml'
+        options = build['read_toml'](profile)
+        release = build['read_toml'](ROOT / 'Canopus.toml')
+        fingerprint = options['firmware_sha256']
+        with tempfile.TemporaryDirectory() as directory:
+            sdk = Path(directory)
+            pack = sdk / 'targets' / O66
+            generated = pack / 'generated'
+            generated.mkdir(parents=True)
+            metadata = pack / 'target.toml'
+            metadata.write_text(f'target_id = "{O66}"\nfirmware_sha256 = "{fingerprint}"\n')
+            header = generated / 'canopus_target_config.h'
+            byte_list = ', '.join(f'0x{byte:02x}' for byte in bytes.fromhex(fingerprint))
+            header.write_text(f'#define CANOPUS_TARGET_ID "{O66}"\n'
+                              '#define CANOPUS_SUP_FIRMWARE_SHA256_BYTES \\\n'
+                              f'    {{{byte_list}}}\n')
+            self.assertEqual(build['check_build_target'](ROOT, sdk, O66), profile)
+            manifest = sdk / 'Canopus.toml'
+            self.assertEqual(build['prepare_preview'](ROOT, profile, manifest),
+                             ROOT / 'dist' / options['package_name'])
+            preview = build['read_toml'](manifest)
+            self.assertEqual(preview['targets']['include'], [O66])
+            self.assertNotIn(O66, release['targets']['include'])
+            self.assertEqual(preview['module'], {**release['module'], **options['module']})
+            self.assertIn(f'RH_VERSION="{preview["module"]["version"]}"', preview['build']['defines'])
+            self.assertEqual(preview['build']['sources'], release['build']['sources'])
+            self.assertEqual(preview['build']['allowed_constants'], options['build']['allowed_constants'])
+            self.assertEqual(preview['resources'], options['resources'])
+            header.write_text(header.read_text().replace('0x' + fingerprint[:2], '0x00', 1))
+            with self.assertRaisesRegex(ValueError, 'identity mismatch'):
+                build['check_build_target'](ROOT, sdk, O66)
+            with self.assertRaisesRegex(ValueError, 'Unsupported target'):
+                build['check_build_target'](ROOT, sdk, 'xiaomi-band-10-3.1.33')
 
 
 class CanonicalDelivery(unittest.TestCase):

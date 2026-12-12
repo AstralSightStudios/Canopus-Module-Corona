@@ -1,3 +1,14 @@
+firmware_sha256 = "fb726472416e99ba11d1c20ce8f0d4f0831a6e9a673d63bb5918e2c3921d8845"
+package_name = "corona-band10-3.1.28-manager-test.canopus"
+
+[module]
+version = "0.3.6"
+version_code = 9
+
+[resources]
+files = ["build/manager-resources/logo.bin"]
+
+[build]
 # Exact AP constants not yet in the Canopus pack. Preview only.
 # Source: Magic 6ac3b1a, resource-hooks.json and src/resources/*band10_nfc*.
 allowed_constants = [

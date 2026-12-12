@@ -16,9 +16,10 @@
 #endif
 
 #define RH_MODULE_ID "corona"
+#ifndef RH_VERSION
 #if defined(RH_TARGET_3128) && RH_TARGET_3128
-#define RH_VERSION "0.3.6"
-#else
+#error "Preview builds must provide RH_VERSION from the Canopus manifest"
+#endif
 #define RH_VERSION "0.3.5"
 #endif
 /* Resolve app-scoped control paths using the selected firmware target. */
