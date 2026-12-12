@@ -5,6 +5,9 @@
 #include "resource_hook_calendar_runtime.h"
 #include "resource_hook_calendar_native.h"
 #include "resource_hook_calendar_internal.h"
+#if defined(RH_TARGET_1028) && RH_TARGET_1028
+#include "o66_platform.inc"
+#else
 /* LVGL v9 ports can differ in private layout as well as code addresses. */
 #ifndef RH_FW_POSIX_EXPECT_CACHE_SIZE
 #define RH_FW_POSIX_EXPECT_CACHE_SIZE 4096u
@@ -111,6 +114,31 @@ int rh_platform_retire_mapped_images(const struct rh_mapping_view *mapping) {
 /* Screen-fixed native backgrounds for launcher, control center, and
  * notifications. ARM ownership maps replace scrolling property-40 images
  * with per-object DRAW_MAIN_END callbacks, before native child traversal. */
+/* The host blur fixture also compiles this block independently. */
+#ifndef RH_FW_DISPLAY_ACTIVE_SCREEN_OFFSET
+#define RH_FW_DISPLAY_ACTIVE_SCREEN_OFFSET 696u
+#endif
+#ifndef RH_FW_DISPLAY_EVENT_LIST_OFFSET
+#define RH_FW_DISPLAY_EVENT_LIST_OFFSET 736u
+#endif
+#ifndef RH_FW_DISPLAY_NODE_SIZE
+#define RH_FW_DISPLAY_NODE_SIZE 792u
+#endif
+#ifndef RH_FW_SPEC_CHILD_COUNT_OFFSET
+#define RH_FW_SPEC_CHILD_COUNT_OFFSET 48u
+#endif
+#ifndef RH_LV_EVENT_DRAW_MAIN_END
+#define RH_LV_EVENT_DRAW_MAIN_END 25u
+#endif
+#ifndef RH_LV_EVENT_DELETE
+#define RH_LV_EVENT_DELETE 36u
+#endif
+#ifndef RH_LV_EVENT_REFR_START
+#define RH_LV_EVENT_REFR_START 52u
+#endif
+#ifndef RH_LV_EVENT_REFR_READY
+#define RH_LV_EVENT_REFR_READY 53u
+#endif
 static char bg_paths[3][2][RH_PATH];
 static unsigned bg_path_index;
 static unsigned bg_active[3];
@@ -127,7 +155,7 @@ static uint32_t bg_child(uint32_t root) {
     uint32_t spec;
     if (!root) return 0;
     spec = load32(root + 8u);
-    if (!spec || *(volatile const uint16_t *)(uintptr_t)(spec + 48u) == 0) return 0;
+    if (!spec || *(volatile const uint16_t *)(uintptr_t)(spec + RH_FW_SPEC_CHILD_COUNT_OFFSET) == 0) return 0;
     return load32(load32(spec));
 }
 
@@ -402,7 +430,7 @@ static void on_screen_background(void *event) {
     /* Event +0 is current target, +4 is original target. Never paint (or
      * retire ownership) for a descendant's bubbled event. */
     if (!owned || obj != *((const uint32_t *)event + 1)) return;
-    if (code == 36u) {
+    if (code == RH_LV_EVENT_DELETE) {
         *owned = (struct screen_background){0, 0, 0};
         return;
     }
@@ -410,7 +438,7 @@ static void on_screen_background(void *event) {
      * before children. The native renderer has already installed obj ∩ layer
      * clipping. Full-screen GLOBAL coords stay fixed even on offscreen layers;
      * the GPU consumer alone subtracts the layer origin. */
-    if (code != 25u || g_blur_updating || !owned->source) return;
+    if (code != RH_LV_EVENT_DRAW_MAIN_END || g_blur_updating || !owned->source) return;
     layer = *(const uint32_t *)((const unsigned char *)event + 16u);
     if (!layer) return;
     ((void (*)(void *))(uintptr_t)RH_LB_RECT_INIT)(descriptor);
@@ -491,9 +519,9 @@ static uint32_t background_object(unsigned i) {
 static int background_display_live(uint32_t display) {
     uint32_t p, prev = 0, count = 0;
     int found = 0;
-    if (!display || load32(RH_FW_FR_DISPLAY_LIST) != 792u) return 0;
-    for (p = load32(RH_FW_FR_DISPLAY_LIST + 4u); p; p = load32(p + 796u)) {
-        if (++count > 4u || load32(p + 792u) != prev) return 0;
+    if (!display || load32(RH_FW_FR_DISPLAY_LIST) != RH_FW_DISPLAY_NODE_SIZE) return 0;
+    for (p = load32(RH_FW_FR_DISPLAY_LIST + 4u); p; p = load32(p + RH_FW_DISPLAY_NODE_SIZE + 4u)) {
+        if (++count > 4u || load32(p + RH_FW_DISPLAY_NODE_SIZE) != prev) return 0;
         if (p == display) found = 1;
         prev = p;
     }
@@ -527,9 +555,15 @@ static void on_background_refresh(void *event) {
     uint32_t display = *(const uint32_t *)event;
     unsigned code = *(const uint16_t *)((const unsigned char *)event + 8u);
     unsigned i, visible_blur = 0, epoch = background_epoch;
-    static const unsigned screen_offsets[5] = {696u, 700u, 708u, 712u, 716u};
+    static const unsigned screen_offsets[5] = {
+        RH_FW_DISPLAY_ACTIVE_SCREEN_OFFSET,
+        RH_FW_DISPLAY_ACTIVE_SCREEN_OFFSET + 4u,
+        RH_FW_DISPLAY_ACTIVE_SCREEN_OFFSET + 12u,
+        RH_FW_DISPLAY_ACTIVE_SCREEN_OFFSET + 16u,
+        RH_FW_DISPLAY_ACTIVE_SCREEN_OFFSET + 20u
+    };
     if (display != background_display) return;
-    if (code == 36u) { /* Display delete, before event list/native storage free. */
+    if (code == RH_LV_EVENT_DELETE) { /* Display delete, before event list/native storage free. */
         background_display = 0;
         ++background_epoch;
         background_retry = 0;
@@ -540,11 +574,11 @@ static void on_background_refresh(void *event) {
     }
     if (background_refreshing || g_blur_updating ||
         !background_frame_valid(display, epoch)) return;
-    if (code == 53u) { /* REFR_READY: invalidations now belong to the next frame. */
+    if (code == RH_LV_EVENT_REFR_READY) { /* REFR_READY: invalidations now belong to the next frame. */
         if (background_retry || background_wake_pending) backgrounds_wake_display(display);
         return;
     }
-    if (code != 52u) return;
+    if (code != RH_LV_EVENT_REFR_START) return;
     background_refreshing = 1;
     background_frame_display = display;
     background_retry = 0;
@@ -615,6 +649,11 @@ static void backgrounds_wake_display(uint32_t display) {
         (uintptr_t)RH_FW_INVALIDATE_AREA)(display, area);
 }
 
+static void display_event_remove(uint32_t display, void (*cb)(void *), void *user) {
+    ((int (*)(uint32_t, void (*)(void *), void *))
+        (uintptr_t)RH_LB_DISPLAY_EVENT_REMOVE)(display, cb, user);
+}
+
 static void backgrounds_watch_display(void) {
     uint32_t display = load32(RH_FW_DISPLAY_SLOT);
     int active = bg_active[0] || bg_active[1] || bg_active[2];
@@ -626,8 +665,7 @@ static void backgrounds_watch_display(void) {
         /* Failed registry validation is NOT successful unregistration. Keep
          * ownership unresolved instead of adding duplicates if it recovers. */
         if (!background_display_live(background_display)) return;
-        ((int (*)(uint32_t, void (*)(void *), void *))
-            (uintptr_t)RH_LB_DISPLAY_EVENT_REMOVE)(background_display, on_background_refresh, 0);
+        display_event_remove(background_display, on_background_refresh, 0);
         background_display = 0;
         ++background_epoch;
         background_retry = 0;
@@ -637,12 +675,12 @@ static void backgrounds_watch_display(void) {
     if (!active) return;
     if (!background_display_live(display)) return;
     if (background_display && background_wake_pending && !background_refreshing)
-        backgrounds_wake_display(background_display);
+        backgrounds_wake_display(display);
     if (!background_display) {
         /* One callback per live display, never one callback per widget/style.
          * Filter ALL|PREPROCESS handles deletion and precedes ordinary callbacks. */
         if (((void *(*)(uint32_t, void (*)(void *), uint32_t, void *))
-             (uintptr_t)RH_LB_DISPLAY_EVENT_ADD)(display + 736u, on_background_refresh, 0x8000u, 0)) {
+             (uintptr_t)RH_LB_DISPLAY_EVENT_ADD)(display + RH_FW_DISPLAY_EVENT_LIST_OFFSET, on_background_refresh, 0x8000u, 0)) {
             background_display = display;
             ++background_epoch;
             backgrounds_reset_visibility();
@@ -1120,3 +1158,4 @@ int rh_platform_font_retarget(uint32_t index, const char *path) {
     (void)index; (void)path; return -1;
 }
 #endif /* RH_HAS_FONT_RELOAD */
+#endif /* RH_TARGET_1028 */

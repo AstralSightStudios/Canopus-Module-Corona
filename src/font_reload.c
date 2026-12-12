@@ -83,7 +83,8 @@ int rh_font_reload(const struct rh_mapping_view *mapping, uint32_t *changed) {
 #if RH_FR_HAS_VECTOR_LABEL
 #define VECTOR_SLOT RH_FW_FR_VECTOR_SLOT
 #endif
-#if defined(RH_TARGET_P65) && RH_TARGET_P65
+#if (defined(RH_TARGET_P65) && RH_TARGET_P65) || \
+    (defined(RH_TARGET_1028) && RH_TARGET_1028)
 #define FR_CTX_FACE_CACHE 28u
 #define FR_CTX_IDS 12u
 #define FR_CTX_EVENT 24u
@@ -190,7 +191,8 @@ static int roots(uint32_t *manager, uint32_t *context) {
     if(state.initialized && (mgr!=state.manager || rd(ctx+FR_CTX_FACE_CACHE)!=state.face_cache)) return disable();
     if(rd(mgr)!=48 || rd(mgr+12)!=40 || rd(mgr+24)!=8 || rd(ctx+FR_CTX_IDS)!=8 ||
        !rd(ctx) || !rd(ctx+FR_CTX_FACE_CACHE) ||
-#if !(defined(RH_TARGET_P65) && RH_TARGET_P65)
+#if FR_CTX_IDS == 4u
+       /* On the 32-byte context, +20 is the ID list tail. */
        rd(ctx+20)==0 || rd(ctx+20)>1024 ||
 #endif
        rd(ctx+FR_CTX_EVENT)!=RH_FW_FR_OUTLINE_EVENT) return disable();
@@ -296,7 +298,8 @@ static int queue(uint32_t p, uint32_t element, uint32_t cb) {
     }
     return 0;
 }
-#if defined(RH_TARGET_P65) && RH_TARGET_P65
+#if (defined(RH_TARGET_P65) && RH_TARGET_P65) || \
+    (defined(RH_TARGET_1028) && RH_TARGET_1028)
 static int boundary(void) {
     uint32_t displays[4],nd,i,p,n=0,vg=0,sw=0; int r;
     if(!rb(RH_FW_FR_INITIALIZED_SLOT) || !rb(RH_FW_FR_STYLE_ENABLED_SLOT)) return -1;
@@ -584,7 +587,7 @@ static int prepare(struct transaction *t, struct replacement *r, uint32_t ctx) {
      * face which happens to pass FT parsing and pixel-size setup. */
     if(!ft || !(rd(ft+8)&1u)) { error=-2913; goto owned_fail; }
     if(call(RH_FW_FONT_SET_PIXEL_SIZE,ft,
-#if defined(RH_TARGET_P65) && RH_TARGET_P65
+#if (defined(RH_TARGET_P65) && RH_TARGET_P65) || (defined(RH_TARGET_1028) && RH_TARGET_1028)
             0,size
 #else
             size,0

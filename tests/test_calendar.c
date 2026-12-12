@@ -13,6 +13,16 @@ static unsigned cursor;
 static struct rh_calendar_date now = {2026, 10, 6, 1, 0};
 static const char *last_output, *logical_cache;
 static unsigned fail_retire_at;
+#if defined(RH_TARGET_1028) && RH_TARGET_1028
+static int stock_requested, stock_fail;
+static unsigned restores;
+int rh_o66_calendar_restore(void) {
+    assert(stock_requested && !locked && !logical_cache);
+    if (restores) assert(rh_calendar_redirect(&RH_CALENDAR_OUTPUT_PATH[1]));
+    restores++;
+    return stock_fail ? -1 : 0;
+}
+#endif
 void *rh_platform_alloc(uint32_t size) { assert(!locked); ++allocs; return calloc(1, size); }
 void rh_platform_free(void *p) { assert(!locked); ++frees; free(p); }
 int rh_platform_open(const char *path, int flags) {
@@ -43,7 +53,14 @@ int rh_platform_calendar_retire(const struct rh_calendar_config *c) {
     return 0;
 }
 void rh_platform_calendar_publish(void) {
-    assert(!locked && !logical_cache && rh_calendar_redirect(&RH_CALENDAR_OUTPUT_PATH[1])); ++publishes;
+    int redirected = rh_calendar_redirect(&RH_CALENDAR_OUTPUT_PATH[1]) != NULL;
+    assert(!locked && !logical_cache);
+#if defined(RH_TARGET_1028) && RH_TARGET_1028
+    assert(redirected != stock_requested);
+#else
+    assert(redirected);
+#endif
+    ++publishes;
 }
 int rh_calendar_native_render(const struct rh_calendar_config *c,
                               const struct rh_calendar_date *d, const char *path) {
@@ -103,10 +120,22 @@ int main(void) {
     parse_cases();
     assert(!rh_calendar_redirect(&RH_CALENDAR_OUTPUT_PATH[1]));
     file = "malformed\n";
-    assert(rh_calendar_start() == -2153 && rh_calendar_pending());
+    assert(rh_calendar_start() == -2153);
+#if defined(RH_TARGET_1028) && RH_TARGET_1028
+    assert(!rh_calendar_pending());
+#else
+    assert(rh_calendar_pending());
+#endif
     assert(!rh_calendar_redirect(&RH_CALENDAR_OUTPUT_PATH[1]));
     file = NULL;
+#if defined(RH_TARGET_1028) && RH_TARGET_1028
+    assert(!rh_calendar_start() && !rh_calendar_pending());
+    assert(!rh_calendar_poll() && !renders && !publishes && !restores);
+    file = "version=1\nday\ttext\ttop_mid\t0\t34\t48\t000000\t0\n";
+    assert(!rh_calendar_stage(&candidate) && !rh_calendar_commit(candidate) && rh_calendar_pending());
+#else
     assert(!rh_calendar_start() && rh_calendar_pending());
+#endif
     assert(!rh_calendar_poll() && renders == 1 && publishes == 1);
     assert(!strcmp(last_output, RH_CALENDAR_BANK0));
     assert(!strcmp(rh_calendar_redirect(&RH_CALENDAR_OUTPUT_PATH[1]), &RH_CALENDAR_BANK0[1]));
@@ -147,6 +176,16 @@ int main(void) {
     date_fail = 0;
     assert(!rh_calendar_poll() && renders == before);
     assert(retires == 2 * renders - 1 && allocs == frees + 1); /* Only active config is retained. */
+#if defined(RH_TARGET_1028) && RH_TARGET_1028
+    file = NULL;
+    assert(!rh_calendar_stage(&candidate) && !rh_calendar_commit(candidate));
+    stock_requested = stock_fail = 1;
+    assert(rh_calendar_poll() == -2154 && rh_calendar_pending());
+    assert(rh_calendar_redirect(&RH_CALENDAR_OUTPUT_PATH[1]) == previous);
+    stock_fail = 0;
+    assert(!rh_calendar_poll() && !rh_calendar_pending() && restores == 2 && publishes == 6);
+    assert(!rh_calendar_redirect(&RH_CALENDAR_OUTPUT_PATH[1]));
+#endif
     puts("calendar defaults/parser, banks, UI retries, language/date rollover and failure fallback passed");
     return 0;
 }

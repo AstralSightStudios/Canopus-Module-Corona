@@ -20,6 +20,16 @@ int rh_platform_quickapp_icon_path(const char *package, char out[RH_PATH]) {
 #define QA_ICON_OFFSET RH_P65_QA_ICON_OFFSET
 #define QA_APP_ROOT RH_P65_QA_APP_ROOT
 #define QA_FLASH_END RH_P65_QA_FLASH_END
+#elif defined(RH_TARGET_1028) && RH_TARGET_1028
+#define QA_SERVICE_SLOT 0x20081420u
+#define QA_REGISTRY_SLOT 0x20081418u
+#define QA_SERVICE 0x2c681f04u
+#define QA_LOOKUP 0x0c471b81u
+#define QA_PACKAGE_OFFSET 0u
+#define QA_ICON_OFFSET 8u
+#define QA_APP_ROOT "/data/quickapp/app/"
+#define QA_FLASH_START 0x0c0a0000u
+#define QA_FLASH_END 0x0c7cae00u
 #elif defined(RH_TARGET_1043) && RH_TARGET_1043
 #define QA_SERVICE_SLOT 0x200eb658u
 #define QA_REGISTRY_SLOT 0x200eb650u
@@ -92,9 +102,12 @@ static int ram(uint32_t p, uint32_t n) {
 #endif
            ;
 }
+#ifndef QA_FLASH_START
+enum { QA_FLASH_START = 0x0c0c0000u };
+#endif
 static int readable(uint32_t p) {
-    return ram(p, 1) || region(p, 1, 0x0c0c0000u, QA_FLASH_END) ||
-           region(p, 1, 0x2c0c0000u, QA_FLASH_END + 0x20000000u);
+    return ram(p, 1) || region(p, 1, QA_FLASH_START, QA_FLASH_END) ||
+           region(p, 1, QA_FLASH_START + 0x20000000u, QA_FLASH_END + 0x20000000u);
 }
 static int string(uint32_t p, char out[RH_PATH]) {
     uint32_t i;

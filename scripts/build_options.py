@@ -1,10 +1,33 @@
 """Shared exact-target build options and resource feature metadata."""
 
+import json
 from pathlib import Path
+import re
 import shutil
+import tomllib
 
 P67_TARGET = 'xiaomi-band-10-pro-3.101.043'
 P65_TARGET = 'redmi-watch-6-3.100.043'
+
+
+def band10_manifest(root, firmware):
+    target = 'xiaomi-band-10-3.1.28'
+    profile = tomllib.loads((root / 'targets' / target / 'build.toml').read_text())
+    if profile['firmware_sha256'] != firmware:
+        raise ValueError('Band 10 build profile firmware mismatch')
+    constants = profile['allowed_constants']
+    if not constants or not all(re.fullmatch(r'0x[0-9a-f]{8}', value) for value in constants):
+        raise ValueError('Invalid Band 10 firmware constant')
+    source = (root / 'Canopus.toml').read_text()
+    if target not in tomllib.loads(source)['targets']['include']:
+        raise ValueError('Band 10 is missing from the module manifest')
+    source = source.replace('[build]\n', '[build]\nallowed_constants = ' + json.dumps(constants) + '\n', 1)
+    source = re.sub(r'(?ms)^\[targets\]\n.*?(?=^\[|\Z)',
+                    '[targets]\ninclude = ' + json.dumps([target]) + '\n', source)
+    manifest = tomllib.loads(source)
+    if manifest['targets']['include'] != [target] or manifest['build']['allowed_constants'] != constants:
+        raise ValueError('Cannot isolate Band 10 build profile')
+    return source
 
 
 def stage_resources(root, project, manifest, targets):
@@ -41,7 +64,7 @@ def target_build_environment(target, environ):
 def background_metadata(targets, diagnostics=False):
     surfaces = ['launcher', 'control_center', 'notifications']
     p67 = P67_TARGET in targets
-    if p67 or P65_TARGET in targets:
+    if p67 or P65_TARGET in targets or 'xiaomi-band-10-3.1.28' in targets:
         surfaces.append('widgets')
     return {
         'background_targets': surfaces,
@@ -68,6 +91,6 @@ def feature_metadata(targets):
         'target_features': features,
         'font_reload': font_reload,
         'font_reload_device_status': ('UNSUPPORTED' if not font_reload else
-            'NOT_PROBED' if P65_TARGET in targets or any(target.endswith(('4.100.177', '4.100.179')) for target in targets)
+            'NOT_PROBED' if P65_TARGET in targets or any(target.endswith(('4.100.177', '4.100.179', '3.1.28')) for target in targets)
             else 'USER_REPORTED_PASS'),
     }

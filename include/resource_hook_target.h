@@ -13,6 +13,7 @@
      (defined(RH_TARGET_177) && RH_TARGET_177) + \
      (defined(RH_TARGET_155) && RH_TARGET_155) + \
      (defined(RH_TARGET_P65) && RH_TARGET_P65) + \
+     (defined(RH_TARGET_1028) && RH_TARGET_1028) + \
      (defined(RH_TARGET_1043) && RH_TARGET_1043)) > 1
 #error "Select exactly one Resource Hook target"
 #endif
@@ -32,6 +33,8 @@
 #endif
 #if defined(RH_TARGET_P65) && RH_TARGET_P65
 /* P65 never inherits a Band 11 or P67 private ABI. */
+#elif defined(RH_TARGET_1028) && RH_TARGET_1028
+#include "resource_hook_target_1028.h"
 #elif defined(RH_TARGET_179) && RH_TARGET_179
 #include "resource_hook_target_179.h"
 #elif defined(RH_TARGET_177) && RH_TARGET_177
@@ -229,6 +232,11 @@
 #if defined(RH_TARGET_P65) && RH_TARGET_P65
 #define RH_Q66_BACKGROUND 0
 #define RH_Q66_CALENDAR 0
+#elif defined(RH_TARGET_1028) && RH_TARGET_1028
+#define RH_Q66_BACKGROUND 0
+#define RH_Q66_CALENDAR 0
+#include "resource_hook_q66_1028.h"
+#include "resource_hook_o66.h"
 #elif defined(RH_TARGET_179) && RH_TARGET_179
 #define RH_Q66_BACKGROUND 1
 #define RH_Q66_CALENDAR 1

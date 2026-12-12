@@ -19,7 +19,7 @@ CLANG = shutil.which(os.environ.get("CLANG", "clang"))
 @unittest.skipUnless(CLANG, "ARM clang is required for stack-usage verification")
 class ManagerStack(unittest.TestCase):
     def test_empty_page_stack_budget(self):
-        for target in (155, 179, 1043, "P65"):
+        for target in (155, 179, 1043, 1028, "P65"):
             with self.subTest(target=target), tempfile.TemporaryDirectory(prefix="corona-stack-") as tmp:
                 frames = {}
                 for source in ("manager_data", "manager_ui"):
@@ -41,7 +41,7 @@ class ManagerStack(unittest.TestCase):
                     if name in frames:
                         self.assertLessEqual(frames[name], 512, f"{name} reserves a full manifest")
                 common = sum(frames.get(name, 0) for name in ("on_event", "navigate", "render", "ensure_catalog", "ensure_overrides"))
-                mixed = common + sum(frames.get(name, 0) for name in ("build_list", "rh_manager_data_mix_get", "rh_manager_data_mix_count"))
+                mixed = common + sum(frames.get(name, 0) for name in ("build_list", "build_list_semantic", "rh_manager_data_mix_get", "rh_manager_data_mix_count"))
                 choices = common + sum(frames.get(name, 0) for name in ("build_choices", "rh_manager_data_option_get", "rh_manager_data_option_count", "theme_available", "system_preview"))
                 self.assertLessEqual(mixed, 3072, f"empty mixed-page module frames: {mixed}")
                 self.assertLessEqual(choices, 3072, f"empty choice-page module frames: {choices}")

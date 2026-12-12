@@ -34,6 +34,8 @@ def source_addresses(target):
     command = [os.environ.get('CC', 'cc'), '-E', '-P', '-I', str(ROOT / 'include')]
     if target == '1043':
         command.append('-DRH_TARGET_1043=1')
+    elif target == '1028':
+        command.append('-DRH_TARGET_1028=1')
     elif target == '155':
         command.append('-DRH_TARGET_155=1')
     command.append(str(ROOT / 'src/font_reload.c'))
@@ -74,16 +76,19 @@ class FontTargetContract(unittest.TestCase):
                     self.assertEqual(macros[name], expected)
 
     def test_face_payload_size_and_vector_drop_abi(self):
-        for target in ('139', '155', '1043'):
+        for target in ('139', '155', '1043', '1028'):
             command = [os.environ.get('CC', 'cc'), '-E', '-dM', '-x', 'c',
                        f'-DRH_TARGET_155={int(target == "155")}',
                        f'-DRH_TARGET_1043={int(target == "1043")}',
+                       f'-DRH_TARGET_1028={int(target == "1028")}',
                        str(ROOT / 'include/resource_hook_target.h')]
             source = subprocess.run(command, check=True, capture_output=True, text=True).stdout
-            macros = dict(re.findall(r'^#define (RH_FW_FR_\w+) (\d+)u?$', source, re.M))
+            macros = dict(re.findall(r'^#define (RH_(?:FW_)?FR_\w+) (\d+)u?$', source, re.M))
             with self.subTest(target=target):
-                self.assertEqual(int(macros['RH_FW_FR_FACE_SIZE']), 24 if target == '1043' else 28)
-                self.assertEqual(int(macros['RH_FW_FR_VECTOR_DROP_SECOND_ARG']), int(target == '1043'))
+                self.assertEqual(int(macros['RH_FW_FR_FACE_SIZE']), 24 if target in ('1043', '1028') else 28)
+                self.assertEqual(int(macros.get('RH_FW_FR_VECTOR_DROP_SECOND_ARG', 0)), int(target == '1043'))
+                if target == '1028':
+                    self.assertEqual(int(macros['RH_FR_HAS_VECTOR_LABEL']), 0)
 
     def test_all_audited_addresses_for_each_target(self):
         original = {identity(int(value, 16)) for value in AUDIT['source_contract']['address_literals']}

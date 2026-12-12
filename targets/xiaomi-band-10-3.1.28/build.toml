@@ -1,0 +1,29 @@
+firmware_sha256 = "fb726472416e99ba11d1c20ce8f0d4f0831a6e9a673d63bb5918e2c3921d8845"
+
+# Exact O66 bindings from PR #4 (Magic 6ac3b1a) and address-map.json.
+# Scoped to this firmware by scripts/build.sh. Keep other packs unchanged.
+allowed_constants = [
+    # POSIX, native cache, display and QuickApp service.
+    "0x200a2594", "0x200a25a0", "0x0c2f8861", "0x0c2f88d9",
+    "0x200a24ec", "0x0c31e6bd", "0x0c2b9839", "0x0c2bb65b",
+    "0x20081418", "0x0c471b81",
+    # Calendar renderer, style, snapshot and GPU completion.
+    "0x0c11cff1", "0x0c2b4b21", "0x0c29d11d", "0x0c29ac8d",
+    "0x200a2c34", "0x2c69ea20", "0x0c233b29", "0x0c2bce2f",
+    "0x0c2c38a1", "0x0c3825fd", "0x0c2bdc49", "0x0c46bd6d",
+    "0x0c46bde5", "0x0c55ad24", "0x0c55ad25", "0x0c4e5d71",
+    "0x0c351659", "0x0c2bcb6d", "0x0c382695", "0x200a25f0", "0x0c4e0c59",
+    # Managed fonts and cache entries.
+    "0x0c327eb5", "0x0c31f3cf", "0x200a25c8", "0x0c2ca96d",
+    "0x200a25d4", "0x200a23f0", "0x0c3280f9", "0x0c4f56fd",
+    "0x0c322d29", "0x0c12d341", "0x0c2f63e1", "0x0c2f3ea9",
+    "0x0c2f3c3f", "0x0c322c55", "0x2c6d453c", "0x0c2f3d11",
+    "0x0c2f2541", "0x0c2f4025",
+    # Display list, readback, native surfaces and watchface identity.
+    "0x200a23f4", "0x200a24d4", "0x200a5e18", "0x200aad34",
+    "0x200aada0", "0x200ab370", "0x200b28e4", "0x200b2abc",
+    "0x2c6a69d0", "0x2c73542c",
+    # Object traversal, style ownership, draw dsc and cache submission.
+    "0x0c2b92f5", "0x0c2bc5d9", "0x0c2bc785", "0x0c2c2c27", "0x0c2c38d1",
+    "0x0c328239", "0x0c32e229", "0x0c32e235", "0x0c5615f9",
+]

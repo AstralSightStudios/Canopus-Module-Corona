@@ -23,6 +23,7 @@ BAND177 = 'xiaomi-band-11-4.100.177'
 BAND179 = 'xiaomi-band-11-4.100.179'
 P67 = 'xiaomi-band-10-pro-3.101.043'
 P65 = 'redmi-watch-6-3.100.043'
+BAND1028 = 'xiaomi-band-10-3.1.28'
 # Package name tracks the module manifest so a version bump never desyncs this test.
 PACKAGE = 'corona-%s.canopus' % tomllib.loads((ROOT / 'Canopus.toml').read_text())['module']['version']
 
@@ -49,7 +50,7 @@ class CanonicalDelivery(unittest.TestCase):
             resource = self.root / relative
             resource.parent.mkdir(parents=True, exist_ok=True)
             resource.write_bytes(b'LVGL fixture: ' + resource.name.encode())
-        for target in (BAND139, BAND155, BAND177, BAND179, P67, P65):
+        for target in (BAND139, BAND155, BAND177, BAND179, P67, P65, BAND1028):
             directory = self.root / 'targets' / target
             directory.mkdir()
             (directory / 'evidence.md').write_text('not device evidence\n')
@@ -149,7 +150,7 @@ class CanonicalDelivery(unittest.TestCase):
                             for command, _ in self.commands))
 
     def test_aggregate_contains_all_selected_fresh_targets_without_transport_gate(self):
-        selected = [BAND139, BAND155, BAND177, BAND179, P67, P65]
+        selected = [BAND139, BAND155, BAND177, BAND179, P67, P65, BAND1028]
         arguments = [argument for target in selected for argument in ('--target', target)]
         self.invoke(*arguments)
         self.assertEqual(self.packaged_targets, selected)
@@ -215,6 +216,13 @@ class CanonicalDelivery(unittest.TestCase):
             'font_reload': True, 'native_backgrounds': True,
             'calendar': True, 'device_status': 'NOT_PROBED',
         })
+
+    def test_band10_delivery_includes_widgets(self):
+        self.invoke('--target', BAND1028)
+        metadata = json.loads((self.output / 'validation.json').read_text())
+        self.assertEqual(self.packaged_targets, [BAND1028])
+        self.assertEqual(metadata['background_targets'], ['launcher', 'control_center', 'notifications', 'widgets'])
+        self.assertEqual(metadata['font_reload_device_status'], 'NOT_PROBED')
 
     def test_mixed_p65_bundle_keeps_legacy_support_per_target(self):
         self.invoke('--target', BAND155, '--target', P65)

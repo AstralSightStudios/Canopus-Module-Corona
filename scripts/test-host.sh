@@ -37,6 +37,11 @@ done
     -I"$ROOT/include" "$ROOT/src/calendar_config.c" "$ROOT/src/calendar_icon.c" \
     "$ROOT/tests/test_calendar.c" -o "$ROOT/build/test_calendar"
 "$ROOT/build/test_calendar"
+"$CC" -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined \
+    -DRH_TARGET_1028=1 -I"$ROOT/include" \
+    "$ROOT/src/calendar_config.c" "$ROOT/src/calendar_icon.c" \
+    "$ROOT/tests/test_calendar.c" -o "$ROOT/build/test_calendar_1028"
+"$ROOT/build/test_calendar_1028"
 CC="$CC" python3 "$ROOT/tests/test_launcher_background_native.py"
 CC="$CC" python3 "$ROOT/tests/test_blur_background_native.py"
 python3 "$ROOT/tests/test_p67_launcher_native.py"
@@ -55,13 +60,15 @@ CC="$CC" python3 "$ROOT/tests/test_p67_battery.py"
 "$ROOT/build/test_module_1043_diagnostics" --blur-diagnostics
 # Compile the actual shared transaction for each exact address selection.
 # Fonts and backgrounds are ordinary runtime features on all exact targets.
-for target in 139 155 177 179 1043; do
+for target in 139 155 177 179 1043 1028; do
     if [ "$target" = 179 ]; then
         TARGET_DEFINE=-DRH_TARGET_179=1
     elif [ "$target" = 177 ]; then
         TARGET_DEFINE=-DRH_TARGET_177=1
     elif [ "$target" = 1043 ]; then
         TARGET_DEFINE=-DRH_TARGET_1043=1
+    elif [ "$target" = 1028 ]; then
+        TARGET_DEFINE=-DRH_TARGET_1028=1
     elif [ "$target" = 155 ]; then
         TARGET_DEFINE=-DRH_TARGET_155=1
     else
@@ -114,11 +121,13 @@ for target in 139 155 177 179 1043; do
     for fault in service-fail; do
         RH_TEST_REGISTRATION="$fault" "$ROOT/build/test_module_${target}" --startup-diagnostics
     done
-    "$CC" -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined \
-        $TARGET_DEFINE -I"$ROOT/include" \
-        "$ROOT/tests/test_font_reload.c" "$ROOT/src/resource_hook.c" \
-        -o "$ROOT/build/test_font_reload_${target}"
-    "$ROOT/build/test_font_reload_${target}"
+    if [ "$target" != 1028 ]; then
+        "$CC" -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            $TARGET_DEFINE -I"$ROOT/include" \
+            "$ROOT/tests/test_font_reload.c" "$ROOT/src/resource_hook.c" \
+            -o "$ROOT/build/test_font_reload_${target}"
+        "$ROOT/build/test_font_reload_${target}"
+    fi
 done
 CC="$CC" python3 "$ROOT/tests/test_platform_io.py"
 CC="$CC" python3 "$ROOT/tests/test_quickapp_icon_native.py"
@@ -131,6 +140,7 @@ python3 "$ROOT/tests/test_delivery.py" FirmwareSelection
 python3 "$ROOT/tests/test_config_cli.py"
 python3 "$ROOT/tests/test_target_receipts.py"
 python3 "$ROOT/tests/test_target_179.py"
+python3 "$ROOT/tests/test_target_1028.py"
 python3 "$ROOT/tests/test_p65_capabilities.py"
 python3 "$ROOT/tests/test_p65_font.py"
 python3 "$ROOT/tests/test_p65_backgrounds.py"

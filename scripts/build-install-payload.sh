@@ -7,7 +7,7 @@ TARGET_ID=${1:?usage: build-install-payload.sh target-id NEW-output-dir}
 OUT=${2:?usage: build-install-payload.sh target-id NEW-output-dir}
 [ "$#" -eq 2 ] || { printf 'Expected target-id and new output directory.\n' >&2; exit 1; }
 case "$TARGET_ID" in
-    xiaomi-band-11-4.100.179|xiaomi-band-11-4.100.177|xiaomi-band-11-4.100.139|xiaomi-band-11-4.100.155|xiaomi-band-10-pro-3.101.043|redmi-watch-6-3.100.043) ;;
+    xiaomi-band-10-3.1.28|xiaomi-band-11-4.100.179|xiaomi-band-11-4.100.177|xiaomi-band-11-4.100.139|xiaomi-band-11-4.100.155|xiaomi-band-10-pro-3.101.043|redmi-watch-6-3.100.043) ;;
     *) printf 'Unsupported target: %s\n' "$TARGET_ID" >&2; exit 1 ;;
 esac
 [ ! -e "$OUT" ] && [ ! -L "$OUT" ] || { printf 'Output already exists; use a new directory: %s\n' "$OUT" >&2; exit 1; }
@@ -61,11 +61,18 @@ with tempfile.TemporaryDirectory(prefix='canopus-project-', dir=stage) as tempor
     artifact = project / 'build' / target / (module['id'] + '.elf')
     artifact.parent.mkdir(parents=True)
     shutil.copyfile(root / 'build' / target / artifact.name, artifact)
-    subprocess.run([cli, 'verify', str(artifact), '--target', target,
-                    '--targets-dir', str(Path(os.environ['CANOPUS_ROOT']) / 'targets')], check=True)
+    if target == 'xiaomi-band-10-3.1.28':
+        # Only `canopus build` reads scoped manifest constants. Bind the staged
+        # artifact to the verified copy produced by this invocation of build.sh.
+        if artifact.read_bytes() != (root / 'build/resource-hook.elf').read_bytes():
+            raise ValueError('Band 10 artifact changed after build verification')
+    else:
+        subprocess.run([cli, 'verify', str(artifact), '--target', target,
+                        '--targets-dir', str(Path(os.environ['CANOPUS_ROOT']) / 'targets')], check=True)
     package = stage / (module['id'] + '-' + module['version'] + '.canopus')
     subprocess.run([cli, 'package', '--manifest', str(project / 'Canopus.toml'),
                     '--output', str(package)], check=True)
+    subprocess.run([cli, 'package', 'verify', str(package)], check=True)
     with tarfile.open(package) as archive:
         for member, destination in ((f'artifacts/{target}/module.elf', 'resource-hook.elf'),
                                     (f'receipts/{target}.cmi', 'receipt.bin')):

@@ -19,6 +19,7 @@ CanopusConnect 设备端已接入二进制接收、续传、磁盘校验、分�
 
 Manager 始终生成 `version=1` 的 `launcher`、`control_center`、`notifications`、
 `widgets` 四个独立配置项，支持图片、`blur` 和 `system`；缺省项恢复系统背景。
+Band 10 `3.1.28` 的四个区域均支持静态模糊和图片。图片使用 LVGL v9 RGB565 BIN，尺寸为 `212×520`，每行占用 424 至 512 字节且按双字节对齐。
 Band11 的 `widgets` 仅解析、不执行，不触发该区域的图片检查、加载、模糊或原生挂钩。
 
 p67 3.101.043 默认包含四区域静态背景、LIVE 前景和原生模糊；
@@ -81,12 +82,13 @@ GPU 故障恢复与帧时间仍未验证，详见
 ## 支持设备与固件
 
 以下为 Hook 各精确适配的历史设备反馈；不代表新增原生 Manager 已在这些设备上实测。
-当前原生 Manager 构建目标为 Band 11 `.155` / `.179`、Band 10 Pro `.043` 和 REDMI Watch 6 `.043`；`.179` 与 P65 为精确静态适配，实机与完整 Mirage 验收尚未执行。其余适配源码保留，需另行集成 UI 与验证。
+当前原生 Manager 构建目标为 Band 11 `.155` / `.179`、Band 10 `3.1.28`、Band 10 Pro `.043` 和 REDMI Watch 6 `.043`。Band 11 `.179`、Band 10 `3.1.28` 与 P65 尚待当前构建的实机与完整 Mirage 验收。
 
 | 设备型号 | 固件版本 | 验证状态 | 图片重定向 | 快应用图标 | 日历动态图标 | 字体热重载 |
 |---|---|---|:---:|:---:|:---:|:---:|
 | **REDMI Watch 6 (P65)** | `3.100.043` | 静态与指令测试通过，NOT_PROBED | 静态 | 静态 | 静态 | 静态 |
 | **Xiaomi Band 11** | `4.100.179` | 静态适配，NOT_PROBED | 静态 | 静态 | 静态 | 静态 |
+| **Xiaomi Band 10** | `3.1.28` | 静态适配，NOT_PROBED | 静态 | 静态 | 静态 | 静态 |
 | **Xiaomi Band 11** | `4.100.177` | 实机通过（用户反馈） | 静态 | 静态 | ✅ | 静态 |
 | **Xiaomi Band 11** | `4.100.155` | 实机通过（用户反馈） | ✅ | ✅ | ✅ | ✅ |
 | **Xiaomi Band 11** | `4.100.139` | 实机通过（用户反馈，默认目标） | ✅ | ✅ | ✅ | ✅ |
@@ -94,7 +96,7 @@ GPU 故障恢复与帧时间仍未验证，详见
 
 > **P65 默认完整功能：** 图片重定向、快应用图标、系统字体热切换、日历文字／图片合成、四区域背景与静态模糊均默认编入，无需额外环境变量。Manager 为 `432×514`，日历使用模块自有 `96×96` ARGB8888 文件双缓冲，默认配置恢复原厂文件。需要同步修改的 Canopus P65 revision **3** pack 与 Supervisor（含精确字号、删除事件及绘制生命周期绑定）。功能是否应用由主题配置决定；缺省仍为系统外观。此端口的完整 GPU 与实机行为仍为 **NOT_PROBED**，详见 [P65 适配记录](targets/redmi-watch-6-3.100.043/README.md)。
 >
-> **当前源码日历变更：** 六个精确 target 均支持 `calendar` 配置。Band11 与 P65 使用独立 ARGB8888 文件 bank；P67 `.043` 自定义日历仅 RAM 双缓冲发布，不再落盘或重定向派生文件，默认配置恢复原生日历。`.177` 既有用户反馈与精确 API 审批不等同于逐像素一致性、故障恢复或其他版本的设备证明；本轮 P67 RAM-only 改动为 **NOT_PROBED**，尚未实机验证。详见 [日历配置与限制](docs/CALENDAR_RELOAD.md)。
+> **当前源码日历变更：** 七个精确 target 均支持 `calendar` 配置。Band11 与 P65 使用独立 ARGB8888 文件 bank；P67 `.043` 自定义日历仅 RAM 双缓冲发布，不再落盘或重定向派生文件，默认配置恢复原生日历。`.177` 既有用户反馈与精确 API 审批不等同于逐像素一致性、故障恢复或其他版本的设备证明；本轮 P67 RAM-only 改动为 **NOT_PROBED**，尚未实机验证。详见 [日历配置与限制](docs/CALENDAR_RELOAD.md)。
 >
 > **注意：** 各固件目标使用独立的 ELF、内存布局和地址白名单，**严禁混用**。  
 > 升级说明：本模块与旧版 `resource_hook` / `manager_resource_hook` 不兼容。安装前请先停用并完整重启手环。
@@ -167,11 +169,13 @@ GPU 故障恢复与帧时间仍未验证，详见
 sh scripts/build.sh xiaomi-band-11-4.100.155
 sh scripts/build.sh xiaomi-band-10-pro-3.101.043
 sh scripts/build.sh xiaomi-band-11-4.100.179
+sh scripts/build.sh xiaomi-band-10-3.1.28
 sh scripts/build.sh redmi-watch-6-3.100.043
 
 # 2. 生成原生模块交付（.canopus + CMI2，无需签名密钥）
 python3 scripts/build-delivery.py dist/0.3.2-155 --target xiaomi-band-11-4.100.155
 python3 scripts/build-delivery.py dist/0.3.2-179 --target xiaomi-band-11-4.100.179
+python3 scripts/build-delivery.py dist/0.3.5-band10-1028 --target xiaomi-band-10-3.1.28
 
 # 3. 对已有 payload 运行交付校验测试
 RESOURCE_HOOK_PAYLOAD=dist/0.3.2-155/payload/xiaomi-band-11-4.100.155 \
@@ -191,7 +195,7 @@ Supervisor 的安装表盘仍用于引导框架。`build-watchface.py` 和
 构建全部 target 后，也可用新 CLI 生成统一模块包：
 
 ```sh
-for target in xiaomi-band-11-4.100.155 xiaomi-band-10-pro-3.101.043 xiaomi-band-11-4.100.179; do
+for target in xiaomi-band-11-4.100.155 xiaomi-band-10-pro-3.101.043 xiaomi-band-11-4.100.179 xiaomi-band-10-3.1.28; do
   sh scripts/build.sh "$target" || exit 1
 done
 CANOPUS_ROOT=../Canopus-Private ../Canopus-Private/target/debug/canopus package

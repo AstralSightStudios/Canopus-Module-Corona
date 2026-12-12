@@ -15,6 +15,10 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = b'org.example.clock'
 TARGETS = {
+    '1028': dict(service=0x2c681f04, lookup=0x0c471b81,
+                 service_slot=0x20081420, registry_slot=0x20081418,
+                 package_offset=0, icon_offset=8, root=b'/data/quickapp/app/',
+                 flash_low=0x0c0a0000, flash_high=0x0c7cae00),
     'P65': dict(service=0x3c350b30, lookup=0x1c15165d,
                 service_slot=0x3c3cf934, registry_slot=0x3c3cf92c,
                 package_offset=8, icon_offset=12, root=b'/data/quickapp/app/',
@@ -156,7 +160,7 @@ uint32_t rh_qa_lookup(uint32_t a,const char *p) { return finder(a,p); }
         return result
 
     def test_fixtures_cover_all_supported_exact_targets(self):
-        self.assertEqual(set(TARGETS), {'139', '155', '179', '1043', 'P65'})
+        self.assertEqual(set(TARGETS), {'139', '155', '179', '1043', '1028', 'P65'})
 
     def test_supported_exact_targets_copy_and_no_pointer_retention(self):
         for version, target in TARGETS.items():
@@ -284,7 +288,14 @@ uint32_t rh_qa_lookup(uint32_t a,const char *p) { return finder(a,p); }
                     self.machine(version)
                     self.word(self.app + self.target['icon_offset'], high)
                     self.assertEqual(self.call(), -1)
-            for pointer in (0x0c0bffff, 0x2c0bffff, 0x1fffffff, 0x3bffffff, 0xffffffff):
+            low = TARGETS[version].get('flash_low', 0x0c0c0000)
+            for pointer in (low, low + 0x20000000):
+                with self.subTest(version=version, low=hex(pointer)):
+                    self.machine(version)
+                    self.data(pointer, self.path + b'\0')
+                    self.word(self.app + self.target['icon_offset'], pointer)
+                    self.assertEqual(self.call(), 1)
+            for pointer in (low - 1, low + 0x20000000 - 1, 0x1fffffff, 0x3bffffff, 0xffffffff):
                 with self.subTest(version=version, pointer=hex(pointer)):
                     self.machine(version)
                     self.word(self.app + self.target['package_offset'], pointer)

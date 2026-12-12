@@ -203,7 +203,7 @@ int rh_manager_data_metadata(struct rh_manager_data *d,const char *id,struct rh_
     if(dense_metadata) {memset(out->name,'N',128);out->name[128]=0;memset(out->description,'D',1024);out->description[1024]=0;}
     return 0;
 }
-int rh_manager_data_order_get(struct rh_manager_data *d,uint32_t i,char id[65],struct rh_manager_metadata *out) {assert(i<order_total);if(i==system_pos)strcpy(id,"@system");else snprintf(id,65,"theme%u",i==0?1u:i);return rh_manager_data_metadata(d,id,out);}
+int rh_manager_data_order_get(struct rh_manager_data *d,uint32_t i,char id[65],struct rh_manager_metadata *out) {assert(i<order_total);if(i==system_pos)strcpy(id,"@system");else snprintf(id,65,"theme%u",i==0?1u:i);return out?rh_manager_data_metadata(d,id,out):0;}
 int rh_manager_data_move(struct rh_manager_data *d,uint32_t from,uint32_t to) {(void)d;move_from=from;move_to=to;moves++;return failed_move?-5:0;}
 int rh_manager_data_mix_count(struct rh_manager_data *d,uint32_t *n) {(void)d;*n=400;return 0;}
 int rh_manager_data_mix_get(struct rh_manager_data *d,uint32_t i,struct rh_manager_mix_item *item) {(void)d;memset(item,0,sizeof(*item));if(!i){strcpy(item->key,"feature:launcher");strcpy(item->label,"启动器背景");item->feature=1;}else {snprintf(item->key,256,"/system/icons/icon%u.bin",i);strcpy(item->label,item->key);}strcpy(item->choice,selected?"theme1":"@default");strcpy(item->choice_name,selected?"测试主题":"默认");return 0;}
@@ -281,9 +281,86 @@ static void back(void) {event(2,CANOPUS_UI_EVENT_ACTIVATE,0,0,0,0);}
 static void host_back(void) {if(entry->on_back(&context,active_ui,0)) assert(!close_page(&context));}
 static void tap(uint32_t key,uint32_t time) {event(key,CANOPUS_UI_EVENT_PRESS,time,10,10,0);event(key,CANOPUS_UI_EVENT_RELEASE,time+5,10,10,0);}
 static void assert_route(uint32_t route) {assert(active_ui->committed.nodes[0].key==1+route*10000);}
+static void assert_detail(const char *title,const char *detail) {
+    const struct canopus_ui_node_v1 *node=&active_ui->committed.nodes[find_text(title)];
+    assert(!strcmp(active_ui->committed.strings+node->secondary_off,detail));
+}
+static int32_t semantic_apply(void *cookie,const struct canopus_ui_snapshot_v1 *s) {
+    uint32_t i,labels=0,rows=0,images=0,progress=0;(void)cookie;
+    assert(s->node_count>0 && s->node_count<=32u && s->string_used<=1536u);
+    for(i=0;i<s->node_count;i++) {
+        uint16_t type=s->nodes[i].type;
+        if(type==CANOPUS_UI_NODE_NAVIGATION_PAGE) continue;
+        if(type==CANOPUS_UI_NODE_NAVIGATION_HEADER && s->nodes[i].parent==0u) continue;
+        if(type==CANOPUS_UI_NODE_TEXT) {labels++;continue;}
+        if(type==CANOPUS_UI_NODE_IMAGE) {assert(s->layouts[i].width>0 && s->layouts[i].height>0);images++;continue;}
+        if(type==CANOPUS_UI_NODE_PROGRESS) {assert(s->layouts[i].width>0 && s->layouts[i].height>0 && s->values[i].minimum<s->values[i].maximum);progress++;continue;}
+        assert(type==CANOPUS_UI_NODE_STATUS_ROW || type==CANOPUS_UI_NODE_BUTTON ||
+               type==CANOPUS_UI_NODE_ACTION_ROW || type==CANOPUS_UI_NODE_SWITCH_ROW);
+        rows++;
+    }
+    assert(labels<=6u && rows<=25u && images<=2u && progress<=4u);
+    if(reject_apply) {reject_apply=0;return CANOPUS_UI_ERR_BACKEND;}
+    applies++;
+    return 0;
+}
+static const struct canopus_ui_backend_v1 semantic_backend={
+    sizeof(semantic_backend),2,0,
+    CANOPUS_UI_CAP_NAVIGATION_HEADER,
+    semantic_apply,0
+};
+static const struct canopus_ui_obj semantic_ui_api={
+    .capabilities=canopus_ui_context_capabilities,.tree_begin=canopus_ui_tree_begin,.tree_commit=canopus_ui_tree_commit,
+    .tree_abort=canopus_ui_tree_abort,.end=canopus_ui_end,.navigation_page=canopus_ui_navigation_page,.section=canopus_ui_section,
+    .text=canopus_ui_text,.status_row=canopus_ui_status_row,.button=canopus_ui_button,.action_row=canopus_ui_action_row,
+    .switch_row=canopus_ui_switch_row,.navigation_header=canopus_ui_navigation_header,.component=canopus_ui_component,
+    .node_set_style=canopus_ui_node_set_style,.node_set_layout=canopus_ui_node_set_layout,.set_entry=set_entry,.close_page=close_page,
+    .node_set_visual=canopus_ui_node_set_visual,.post=post
+};
+static int run_semantic_suite(struct rh_manager_data_hooks *hooks) {
+    struct rh_transfer_ui_state s={0};
+    width=212;height=520;transfer_cancel_fn=fake_transfer_cancel;
+    context.struct_size=sizeof(context);context.ui=&semantic_ui_api;context.fs=&fs_api;context.launcher=&launcher_api;context.display=&display_api;context.time=&time_api;
+    assert(!canopus_ui_context_init(active_ui,&semantic_backend,0,dispatch,0));
+    assert(!rh_manager_ui_set_data_hooks(hooks));
+    assert(!rh_manager_ui_register(&context));assert(!rh_manager_launcher_register(&context));
+    assert(!entry->on_open(&context,active_ui,0));assert_route(0);
+    assert_detail("正在工作","已加载3条规则");
+    /* Home reload works via ACTIVATE without container buttons. */
+    activate_text("立即重载");assert(reloads==1 && prepared==1);
+    find_text("正在重载");
+    status.last_changed=2;status.reload_result=0;listener(listener_cookie,1);pump();
+    assert_detail("重载完成","更新2项资源");timer_fire(2000);find_text("正在工作");
+    /* Resources pagination + move up/down priority + delete confirmation. */
+    activate_text("资源管理");assert_route(1);find_text("── 停用分界线 ──");find_text("下一页");
+    activate_text("下一页");find_text("上一页");
+    activate_text("上一页");
+    event(1002,CANOPUS_UI_EVENT_ACTIVATE,0,0,0,0);assert_route(2);
+    find_text("主题包");activate_text("下一页");find_text("上一页");
+    activate_text("上一页");find_text("主题包");
+    find_text("上移一位");activate_text("上移一位");assert(moves==1);
+    assert(move_from==2 && move_to==1);
+    assert_detail("当前状态","未启用（位于停用线以下）");
+    activate_text("删除资源");assert_route(5);assert_detail("删除","删除后无法恢复");
+    host_back();assert_route(2);host_back();assert_route(1);
+    /* Transfer banner cancel flow on resources. */
+    s.remote_connected=1;s.phase=RH_XFER_PHASE_RECEIVING;s.percent=50;
+    assert(!rh_manager_set_transfer_state(&s));pump();
+    activate_text("正在接收 · 50%");assert_route(6);
+    activate_text("确认取消");assert(cancels==1);assert_route(1);
+    /* Mix & Select option pick with semantic rows. */
+    back();assert_route(0);activate_text("混搭微调");assert_route(3);
+    activate_text("下一页");activate_text("上一页");
+    event(1002,CANOPUS_UI_EVENT_ACTIVATE,0,0,0,0);assert_route(4);
+    activate_text("系统");assert(selected==1);assert_detail("系统","当前已选");
+    host_back();assert_route(3);host_back();assert_route(0);host_back();assert(close_count==1);
+    puts("native UI 1028 semantic: passed");
+    return 0;
+}
 int main(int argc,char **argv) {
     uint32_t i,bytes=0;struct rh_transfer_ui_state s={0};
     struct rh_manager_data_hooks hooks={.quickapp_icon=quickapp_hook,.cookie=&context};(void)argv;
+    if(argc>1 && !strcmp(argv[1],"--semantic")) return run_semantic_suite(&hooks);
     if(argc>1){width=336;height=480;}
     if(argc>1 && !strcmp(argv[1],"--p65")){width=432;height=514;}
     context.struct_size=sizeof(context);context.ui=&ui_api;context.fs=&fs_api;context.launcher=&launcher_api;context.display=&display_api;context.time=&time_api;

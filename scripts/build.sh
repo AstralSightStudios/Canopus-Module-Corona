@@ -5,8 +5,8 @@ SDK=${CANOPUS_ROOT:-"$ROOT/../Canopus-Private"}
 [ "$#" -le 1 ] || { printf 'usage: build.sh [target-id]\n' >&2; exit 1; }
 TARGET_ID=${1:-xiaomi-band-11-4.100.155}
 case "$TARGET_ID" in
-    xiaomi-band-11-4.100.155|xiaomi-band-10-pro-3.101.043|xiaomi-band-11-4.100.179|redmi-watch-6-3.100.043) ;;
-    *) printf 'Unsupported native Manager target: %s (supported: Band11 .155/.179, Band10 Pro .043, REDMI Watch 6 .043)\n' "$TARGET_ID" >&2; exit 1 ;;
+    xiaomi-band-11-4.100.155|xiaomi-band-10-pro-3.101.043|xiaomi-band-11-4.100.179|redmi-watch-6-3.100.043|xiaomi-band-10-3.1.28) ;;
+    *) printf 'Unsupported native Manager target: %s (supported: Band11 .155/.179, Band10 3.1.28, Band10 Pro .043, REDMI Watch 6 .043)\n' "$TARGET_ID" >&2; exit 1 ;;
 esac
 # One complete product per exact target. Refuse stale product selectors,
 # including explicit zero, rather than silently changing their old semantics.
@@ -31,13 +31,19 @@ done
 [ -f "$SDK/sdk/c/canopus_abi.h" ] || { printf 'Set CANOPUS_ROOT to the Canopus checkout.\n' >&2; exit 1; }
 [ -x "$CANOPUS_CLI" ] || { printf 'Build the Canopus CLI first: cargo build -p canopus-cli (in Canopus).\n' >&2; exit 1; }
 # Check the selected framework pack against our pinned AP identity before compiling.
-python3 - "$ROOT" "$SDK" "$TARGET_ID" <<'PY'
+MANIFEST="$ROOT/Canopus.toml"
+if [ "$TARGET_ID" = xiaomi-band-10-3.1.28 ]; then
+    MANIFEST=$(mktemp "$ROOT/.canopus-band10.XXXXXX")
+    trap 'rm -f -- "$MANIFEST"' EXIT
+    trap 'exit 1' HUP INT TERM
+fi
+python3 - "$ROOT" "$SDK" "$TARGET_ID" "$MANIFEST" <<'PY'
 from pathlib import Path
 import re
 import runpy
 import sys
 import tomllib
-root, sdk, target = sys.argv[1:]
+root, sdk, target, manifest = sys.argv[1:]
 firmware = runpy.run_path(str(Path(root) / 'scripts/verify-payload.py'))['TARGETS'][target]
 pack = Path(sdk) / 'targets' / target
 metadata = tomllib.loads((pack / 'target.toml').read_text())
@@ -48,6 +54,9 @@ header_hash = ''.join(re.findall(r'0x([0-9a-fA-F]{2})\b', fingerprint[1])).lower
 if (metadata.get('target_id') != target or metadata.get('firmware_sha256') != firmware
         or not identity or identity[1] != target or header_hash != firmware):
     raise SystemExit('Framework target/firmware identity mismatch')
+if target == 'xiaomi-band-10-3.1.28':
+    options = runpy.run_path(str(Path(root) / 'scripts/build_options.py'))
+    Path(manifest).write_text(options['band10_manifest'](Path(root), firmware))
 if target == 'xiaomi-band-11-4.100.179' and metadata.get('revision', 0) < 2:
     raise SystemExit('Resource Hook .179 requires Canopus target pack revision 2 (exact visibility callable)')
 if target == 'redmi-watch-6-3.100.043' and metadata.get('revision', 0) < 3:
@@ -56,7 +65,7 @@ PY
 CANOPUS_ROOT="$SDK" CANOPUS_CLI="$CANOPUS_CLI" CC="$CC" sh "$ROOT/scripts/test-host.sh"
 CANOPUS_ROOT="$SDK" CC="$ROOT/scripts/canopus-cc.py" CLANG="$CLANG" \
     LD="$ROOT/scripts/canopus-ld.sh" LD_LLD="$LD_LLD" \
-    "$CANOPUS_CLI" build --manifest "$ROOT/Canopus.toml" --target "$TARGET_ID"
+    "$CANOPUS_CLI" build --manifest "$MANIFEST" --target "$TARGET_ID"
 cp "$ROOT/build/$TARGET_ID/corona.elf" "$ROOT/build/resource-hook.elf"
 printf 'Built resource-hook.elf for %s. Build verification completed; emulator acceptance is recorded separately.\n' "$TARGET_ID"
 printf 'GPU recovery and framework restart safety remain unsupported.\n'

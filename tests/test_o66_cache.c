@@ -1,0 +1,132 @@
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+#include "resource_hook_target.h"
+#include "resource_hook_platform.h"
+#include "resource_hook_background.h"
+
+enum {
+    HEADER_SLOT = 0x200a24f0, IMAGE_SLOT = 0x200a24ec,
+    HEADER = 0x20001000, IMAGE = 0x20001100,
+    HEAD = 0x20001200, TAIL = 0x20001220,
+    RB = 0x20001300, DATA = 0x20001400, PATH = 0x20001500,
+    RAM = 0x20000000, FLASH = 0x0c0a0000
+};
+static uint8_t memory[0x2000], firmware[0x750000];
+static unsigned drops, change;
+static const struct rh_rule rules[] = {
+    {"/resource/b.bin", RH_THEME_ROOT "test/b.bin"}
+};
+
+uint8_t rh_o66_read_byte(uintptr_t addr) {
+    if (addr >= FLASH && addr - FLASH < sizeof(firmware)) return firmware[addr - FLASH];
+    assert(addr >= RAM && addr - RAM < sizeof(memory));
+    return memory[addr - RAM];
+}
+static void put(uint32_t addr, uint32_t value) {
+    assert(addr >= RAM && addr - RAM <= sizeof(memory) - 4u);
+    for (unsigned i = 0; i < 4; i++) memory[addr - RAM + i] = (uint8_t)(value >> (8 * i));
+}
+uint32_t rh_o66_test_word(uintptr_t addr) {
+    if (addr == HEADER_SLOT) return change == 2 && drops ? IMAGE : HEADER;
+    if (addr == IMAGE_SLOT) return IMAGE;
+    uint32_t v = 0;
+    for (unsigned i = 0; i < 4; i++) v |= (uint32_t)rh_o66_read_byte(addr + i) << (8 * i);
+    return v;
+}
+void rh_o66_test_drop(const char *path) {
+    assert(strcmp(path, "/resource/b.bin") == 0);
+    drops++;
+    if (!change) {
+        put(HEAD + 8, 0);
+        put(HEADER + 52, HEAD);
+    }
+}
+
+/* Model only the sequential reads of the v9 background BIN. */
+static uint8_t bg_header[12] = {25, 18, 0, 0, 212, 0, 8, 2, 168, 1, 0, 0};
+static unsigned bg_cursor, bg_length, bg_opens;
+int rh_platform_open(const char *path, int mode) {
+    assert(mode == RH_FILE_READ && !strcmp(path, RH_THEME_ROOT "test/bg.bin"));
+    bg_cursor = 0;
+    bg_opens++;
+    return 1;
+}
+int rh_platform_read(int fd, void *buf, uint32_t n) {
+    uint8_t *out = buf;
+    assert(fd == 1 && bg_cursor <= bg_length);
+    if (n > bg_length - bg_cursor) n = bg_length - bg_cursor;
+    for (unsigned i = 0; i < n; i++, bg_cursor++)
+        out[i] = bg_cursor < sizeof(bg_header) ? bg_header[bg_cursor] : 0;
+    return (int)n;
+}
+void rh_platform_close(int fd) { assert(fd == 1); }
+void *rh_platform_alloc(uint32_t n) { (void)n; return 0; }
+void rh_platform_free(void *p) { (void)p; }
+int rh_calendar_refresh(void) { return -1; }
+const char *rh_calendar_context(const struct rh_calendar_config *cfg, unsigned i, unsigned j) {
+    (void)cfg; (void)i; (void)j; return 0;
+}
+int rh_calendar_image_path(char *out, const char *name) { (void)out; (void)name; return -1; }
+
+static void setup(void) {
+    memset(memory, 0, sizeof(memory));
+    put(HEADER, 0x2c6d453c);
+    put(IMAGE, 0x2c6d4564);
+    put(HEADER + 4, 24); put(HEADER + 44, 4);
+    put(IMAGE + 4, 24); put(IMAGE + 44, 4);
+    put(HEADER + 48, HEAD); put(HEADER + 52, TAIL);
+    put(HEAD, RB); put(HEAD + 8, TAIL);
+    put(TAIL, RB + 32); put(TAIL + 4, HEAD);
+    put(RB + 16, DATA); put(RB + 48, DATA + 48);
+    put(DATA, PATH); put(DATA + 4, 1);
+    put(DATA + 48, PATH + 32); put(DATA + 52, 1);
+    strcpy((char *)memory + PATH - RAM, "/resource/a.bin");
+    strcpy((char *)memory + PATH - RAM + 32, "/resource/b.bin");
+    drops = 0;
+}
+int main(int argc, char **argv) {
+    assert(argc == 2);
+    FILE *file = fopen(argv[1], "rb");
+    assert(file);
+    assert(fread(firmware, 1, sizeof(firmware), file) == 0x72ae00u);
+    assert(fclose(file) == 0);
+    struct rh_mapping_view view = rh_rules_view(rules, 1);
+    assert(rh_o66_guard());
+    setup();
+    firmware[0x0c31e6bc - FLASH] ^= 1;
+    assert(!rh_o66_guard());
+    assert(rh_platform_retire_mapped_images(&view) == -1 && drops == 0);
+    firmware[0x0c31e6bc - FLASH] ^= 1;
+    assert(rh_platform_retire_mapped_images(&view) == 0 && drops == 1);
+    assert(rh_o66_test_word(HEADER + 48) == HEAD);
+    assert(rh_platform_retire_mapped_images(&view) == 0 && drops == 1);
+    setup();
+    change = 1;
+    assert(rh_platform_retire_mapped_images(&view) == -1 && drops == 1);
+    setup();
+    change = 2;
+    assert(rh_platform_retire_mapped_images(&view) == -1 && drops == 1);
+    setup();
+    put(TAIL + 4, 0);
+    assert(rh_platform_retire_mapped_images(&view) == -1 && drops == 0);
+    const struct rh_backgrounds bg = {
+        .launcher = RH_THEME_ROOT "test/bg.bin", .notifications = RH_BG_BLUR,
+    };
+    bg_length = sizeof(bg_header) + 424u * 520u;
+    assert(!rh_platform_backgrounds_stage(&bg) && bg_opens == 1);
+    const struct rh_backgrounds widgets = {.widgets = RH_THEME_ROOT "test/bg.bin"};
+    assert(!rh_platform_backgrounds_stage(&widgets) && bg_opens == 2);
+    bg_length--;
+    assert(rh_platform_backgrounds_stage(&widgets) == -2221);
+    assert(rh_platform_backgrounds_stage(&bg) == -2221);
+    bg_length += 2;
+    assert(rh_platform_backgrounds_stage(&bg) == -2221);
+    bg_length--;
+    bg_header[8] |= 1u;
+    assert(rh_platform_backgrounds_stage(&bg) == -2221);
+    bg_header[8] &= (uint8_t)~1u; bg_header[4] = 211;
+    assert(rh_platform_backgrounds_stage(&bg) == -2221);
+    puts("o66 exact fingerprint and per-file cache retirement: PASS");
+    return 0;
+}

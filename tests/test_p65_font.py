@@ -13,11 +13,12 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def fixture():
+def fixture(psram=True):
     s = (ROOT / 'tests/test_font_reload.c').read_text()
     s = s.replace('#include "../src/font_reload.c"', '#include "' + str(ROOT / 'src/font_reload.c') + '"')
-    s = s.replace('globals[0x200000]', 'globals[0x600000]')
-    s = s.replace('p>=0x20000000 && p-0x20000000', 'p>=0x3c000000 && p-0x3c000000').replace('globals+(p-0x20000000)', 'globals+(p-0x3c000000)')
+    if psram:
+        s = s.replace('globals[0x200000]', 'globals[0x600000]')
+        s = s.replace('p>=0x20000000 && p-0x20000000', 'p>=0x3c000000 && p-0x3c000000').replace('globals+(p-0x20000000)', 'globals+(p-0x3c000000)')
     s = s.replace('ctx=heap(28)', 'ctx=heap(32)')
     s = s.replace('wr(ctx+20,256);', '')
     s = re.sub(r'ctx\+(4|8|12|16|24)\b', lambda m: 'ctx+' + {4:'12',8:'16',12:'20',16:'24',24:'28'}[int(m[1])], s)
@@ -43,14 +44,17 @@ def fixture():
 
 class P65Font(unittest.TestCase):
     def test_switch_restore_rollback_and_ownership_faults(self):
-        with tempfile.TemporaryDirectory(prefix='rh-p65-font-') as temporary:
-            p = Path(temporary)
-            source = p / 'fixture.c'; source.write_text(fixture())
-            subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', '-O1', '-g',
-                '-Wall','-Wextra','-Werror','-fsanitize=address,undefined',
-                '-DRH_TARGET_P65=1','-I'+str(ROOT/'include'),
-                str(source),str(ROOT/'src/resource_hook.c'),'-o',str(p/'fixture')],check=True)
-            subprocess.run([str(p/'fixture')],check=True)
+        for name, define, psram in (('P65', '-DRH_TARGET_P65=1', True),
+                                    ('1028', '-DRH_TARGET_1028=1', False)):
+            with self.subTest(target=name):
+                with tempfile.TemporaryDirectory(prefix=f'rh-{name.lower()}-font-') as temporary:
+                    p = Path(temporary)
+                    source = p / 'fixture.c'; source.write_text(fixture(psram=psram))
+                    subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', '-O1', '-g',
+                        '-Wall','-Wextra','-Werror','-fsanitize=address,undefined',
+                        define,'-I'+str(ROOT/'include'),
+                        str(source),str(ROOT/'src/resource_hook.c'),'-o',str(p/'fixture')],check=True)
+                    subprocess.run([str(p/'fixture')],check=True)
 
 
 if __name__ == '__main__':

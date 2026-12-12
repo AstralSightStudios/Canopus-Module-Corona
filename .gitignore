@@ -39,3 +39,6 @@ venv/
 *.swo
 *~
 manager/package-lock.json
+
+# Band 10 scoped manifest written by scripts/build.sh
+/.canopus-band10.*

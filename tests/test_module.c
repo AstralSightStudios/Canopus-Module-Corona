@@ -175,7 +175,9 @@ const char *rh_calendar_redirect(const char *path) {
     return calendar_hook_mode && path && !strcmp(path, &RH_CALENDAR_OUTPUT_PATH[1])
         ? &RH_CALENDAR_BANK0[1] : NULL;
 }
-#if RH_Q66_BACKGROUND || (defined(RH_TARGET_1043) && RH_TARGET_1043) || (defined(RH_TARGET_P65) && RH_TARGET_P65)
+#if RH_Q66_BACKGROUND || (defined(RH_TARGET_1028) && RH_TARGET_1028) || \
+    (defined(RH_TARGET_1043) && RH_TARGET_1043) || (defined(RH_TARGET_P65) && RH_TARGET_P65)
+#define TEST_BACKGROUNDS 1
 #define BACKGROUNDS_CONFIG_PATH RH_APP_FILES_ROOT "backgrounds.cfg"
 static const char *background_config; /* Missing in all legacy scenarios. */
 static unsigned background_position, background_opens, background_reads, background_closes;
@@ -427,7 +429,7 @@ static int32_t fs_open(const struct canopus_context_v1 *ctx, const char *path, u
         result_position=0; return 14;
     }
     assert(mode == CANOPUS_FS_READ);
-#if RH_Q66_BACKGROUND || (defined(RH_TARGET_1043) && RH_TARGET_1043) || (defined(RH_TARGET_P65) && RH_TARGET_P65)
+#ifdef TEST_BACKGROUNDS
     if (!strcmp(path, BACKGROUNDS_CONFIG_PATH)) {
         background_opens++;
         background_position = 0;
@@ -491,7 +493,7 @@ static int32_t fs_read(const struct canopus_context_v1 *ctx, int32_t fd, void *o
     }
     if (fd == 11) { data = input; cursor = &position; }
     else if (fd == 12) { data = control_signal; cursor = &signal_position; }
-#if RH_Q66_BACKGROUND || (defined(RH_TARGET_1043) && RH_TARGET_1043) || (defined(RH_TARGET_P65) && RH_TARGET_P65)
+#ifdef TEST_BACKGROUNDS
     else if (fd == 16) {
         assert(background_config);
         background_reads++;
@@ -573,7 +575,7 @@ static int32_t fs_close(const struct canopus_context_v1 *ctx, int32_t fd) {
     defined(RH_P67_BLUR_DIAGNOSTICS) && RH_P67_BLUR_DIAGNOSTICS
     if (fd == 17) { assert(in_ui_timer); return 0; }
 #endif
-#if RH_Q66_BACKGROUND || (defined(RH_TARGET_1043) && RH_TARGET_1043) || (defined(RH_TARGET_P65) && RH_TARGET_P65)
+#ifdef TEST_BACKGROUNDS
     if (fd == 16) { background_closes++; return 0; }
 #endif
     assert(fd == 11 || fd == 12 || fd == 13); closes++;
@@ -917,7 +919,7 @@ static void assert_reload_status(int result, unsigned pending, unsigned changed,
              result, pending, changed, error ? "config_error" : "running", error, count);
     assert_result(control_signal, row);
 }
-#if RH_Q66_BACKGROUND || (defined(RH_TARGET_1043) && RH_TARGET_1043) || (defined(RH_TARGET_P65) && RH_TARGET_P65)
+#ifdef TEST_BACKGROUNDS
 static void assert_background_map_unchanged(const struct temp_allocation *original) {
     assert(original && original->live && persistent_allocs == 1u);
     assert(slot(&driver, "resource/icon.bin", 2) == 7);
@@ -1359,7 +1361,7 @@ static int test_calendar_coordinator_guards(void) {
     control_config = config;
     control_signal = "resource-hook-reload-v1\tcalendar-recover\n";
     fire_timers(1000u);
-#if RH_Q66_BACKGROUND || (defined(RH_TARGET_1043) && RH_TARGET_1043) || (defined(RH_TARGET_P65) && RH_TARGET_P65)
+#ifdef TEST_BACKGROUNDS
     background_commit_rc = -2145;
     control_config = "/resource/a.bin\tthemes/current/a.bin\n/resource/b.bin\tthemes/current/b.bin\n";
     control_signal = "resource-hook-reload-v1\tcalendar-failed-background-commit\n";
@@ -2586,7 +2588,7 @@ static int test_manager_reentrant_reload(void) {
     in_ui_timer = 0;
     rh_module_get_status_snapshot(&status);
     assert(status.reload_result == -2103 && status.error_code == -2103);
-#if RH_Q66_BACKGROUND || (defined(RH_TARGET_1043) && RH_TARGET_1043) || (defined(RH_TARGET_P65) && RH_TARGET_P65)
+#ifdef TEST_BACKGROUNDS
     control_config = config;
     background_config = "version=1\nmode=system\n";
     background_stage_rc = -2142;
@@ -2673,7 +2675,7 @@ int main(int argc, char **argv) {
         return test_blur_diagnostic_writer();
 #endif
     test_relative_config();
-#if RH_Q66_BACKGROUND || (defined(RH_TARGET_1043) && RH_TARGET_1043) || (defined(RH_TARGET_P65) && RH_TARGET_P65)
+#ifdef TEST_BACKGROUNDS
     if (argc == 2 && !strcmp(argv[1], "--launcher-background"))
         return test_launcher_background();
 #endif
@@ -2738,6 +2740,8 @@ int main(int argc, char **argv) {
     assert(!strcmp((const char *)d->build_id, "resource-hook-0.3.5"));
 #if defined(RH_TARGET_P65) && RH_TARGET_P65
     assert(!strcmp((const char *)d->target_id, "redmi-watch-6-3.100.043"));
+#elif defined(RH_TARGET_1028) && RH_TARGET_1028
+    assert(!strcmp((const char *)d->target_id, "xiaomi-band-10-3.1.28"));
 #elif defined(RH_TARGET_1043) && RH_TARGET_1043
     assert(!strcmp((const char *)d->target_id, "xiaomi-band-10-pro-3.101.043"));
 #elif defined(RH_TARGET_179) && RH_TARGET_179
@@ -2833,7 +2837,13 @@ int main(int argc, char **argv) {
     redraw_ready = 1;
     slot = backend;
     fonts_before = font_calls;
-    assert(d->activate(&test_context) == 0 && slot != backend && image_drops == 1 && !redraws);
+    /* O66 retires native decoder entries from the UI timer only. */
+#if defined(RH_TARGET_1028) && RH_TARGET_1028
+    const unsigned deferred_drop = 1;
+#else
+    const unsigned deferred_drop = 0;
+#endif
+    assert(d->activate(&test_context) == 0 && slot != backend && image_drops == 1 - deferred_drop && !redraws);
     assert(font_calls == fonts_before && font_disabled == 1 && active_timers(50u) == 1);
     font_status(-2014, 1, 0);
     fire_timers(50u);
@@ -2842,12 +2852,12 @@ int main(int argc, char **argv) {
     assert(slot(&driver, "resource/icon.bin", 2) == 7);
     assert(d->prepare(&test_context) == -2004 && config_opens == before);
     fail_open = 1;
-    assert(d->activate(&test_context) == 0 && config_opens == before && image_drops == 2 && redraws == 1);
+    assert(d->activate(&test_context) == 0 && config_opens == before && image_drops == 2 - deferred_drop && redraws == 1);
     fire_timers(50u);
     assert(redraws == 2 && !active_timers(50u));
     slot = backend;
     assert(d->activate(&test_context) == 0 && slot != backend && config_opens == before);
-    assert(image_drops == 3 && redraws == 2 && active_timers(50u) == 1);
+    assert(image_drops == 3 - deferred_drop && redraws == 2 && active_timers(50u) == 1);
     fire_timers(50u);
     assert(redraws == 3);
     assert(!active_timers(50u));
@@ -2885,7 +2895,7 @@ int main(int argc, char **argv) {
     reject_metadata = 1;
     before = metadata_refreshes;
     assert(d->activate(&test_context) == 0 && active_timers(50u) == 1);
-    assert(image_drops == 5 && redraws == 4);
+    assert(image_drops == 5 - deferred_drop && redraws == 4);
     fire_timers(50u);
     assert(image_drops == 5 && metadata_refreshes == before && rebuilds == 0);
     reject_metadata = 0;
