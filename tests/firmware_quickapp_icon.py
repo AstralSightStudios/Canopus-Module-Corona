@@ -49,6 +49,22 @@ TARGETS = {
                 package_offset=12, icon_offset=16, root='/data/quickapp/app/',
                 flash_high=0x0cd00000, target='xiaomi-band-11-4.100.155',
                 sha256='ea0bdf1920cb30223d616432af00565ca67622e6468328f5eab155f8cdc2fb9f'),
+    # Band 10 o66: XIP starts at 0x0c0a0000 and the comparison leaf is an
+    # ldr-PC jump-table thunk into shared ROM (memcmp semantics, length in r2).
+    '1028': dict(service=0x2c681f04, lookup=0xc471b80, registry_lookup=0xc44c244,
+                 hash=0xc44b290, bucket_search=0xc44b62c, strcmp=0xc4e10a0,
+                 strcmp_rom=0x0026c094, service_slot=0x20081420, registry_slot=0x20081418,
+                 package_offset=0, icon_offset=8, root='/data/quickapp/app/',
+                 flash_low=0x0c0a0000, flash_high=0x0c7cae00, flash_base=0x0c0a0000,
+                 target='xiaomi-band-10-3.1.28',
+                 sha256='fb726472416e99ba11d1c20ce8f0d4f0831a6e9a673d63bb5918e2c3921d8845'),
+    '1033': dict(service=0x2c68acd8, lookup=0xc471ef8, registry_lookup=0xc44cac8,
+                 hash=0xc44b7fe, bucket_search=0xc44c062, strcmp=0xc4e1268,
+                 strcmp_rom=0x0026c094, service_slot=0x20081750, registry_slot=0x20081748,
+                 package_offset=0, icon_offset=8, root='/data/quickapp/app/',
+                 flash_low=0x0c0a0000, flash_high=0x0c7cca70, flash_base=0x0c0a0000,
+                 target='xiaomi-band-10-3.1.33',
+                 sha256='f8d5e314c6297e43d24078c5dc1f3b7205612d9a49f8d29d2ec45a2f959b9df7'),
 }
 
 
@@ -84,12 +100,17 @@ class QuickAppIconNative(unittest.TestCase):
             if not path.exists():
                 sdk = Path(os.environ.get('CANOPUS_ROOT', ROOT.parent / 'Canopus-Private'))
                 path = sdk / 'fwbins' / target['target'] / 'vela_ap.bin'
+            if not path.exists():
+                print(f'skip {version}: exact firmware is not installed')
+                continue
             cls.firmware[version] = path.read_bytes()
             digest = hashlib.sha256(cls.firmware[version]).hexdigest()
             if 'size' in target and len(cls.firmware[version]) != target['size']:
                 raise RuntimeError(f'{version}: firmware size mismatch')
             if digest != target['sha256']:
                 raise RuntimeError(f'{version}: firmware fingerprint mismatch: {digest}')
+        if not cls.firmware:
+            raise unittest.SkipTest('no exact firmware is installed')
 
     def machine(self, version, path=Ellipsis, identity=PACKAGE, package=PACKAGE,
                 memory_base=0x3c710000):
@@ -104,7 +125,8 @@ class QuickAppIconNative(unittest.TestCase):
                               (0x20000000, 0x160000), (0x3c000000, 0x2000000),
                               (0x1c700000, 0x40000)):
             self.u.mem_map(address, size)
-        for base in (0xc0c0000, 0x2c0c0000):
+        base = self.target.get('flash_base', 0xc0c0000)
+        for base in (base, base + 0x20000000):
             self.u.mem_write(base, self.firmware[version])
         segments, self.entry = self.images[version]
         for address, data in segments:
@@ -138,7 +160,7 @@ class QuickAppIconNative(unittest.TestCase):
         strcmp = self.target['strcmp']
         rom = self.target['strcmp_rom'] & ~1
         self.assertEqual(bytes(self.u.mem_read(strcmp, 8)),
-                         bytes.fromhex('5ff800f0') + struct.pack('<I', self.target['strcmp_rom']))
+                         bytes.fromhex('5ff800f0') + struct.pack('<I', rom | 1))
         # Run the available AP ldr-PC thunk, modeling only the absent ROM leaf.
         self.u.mem_map(rom & ~4095, 4096)
         def compare(u, pc, size, data):
@@ -154,7 +176,9 @@ class QuickAppIconNative(unittest.TestCase):
             self.comparisons.append((a, b))
             u.reg_write(UC_ARM_REG_R0, ((a > b) - (a < b)) & 0xffffffff)
             u.reg_write(UC_ARM_REG_PC, u.reg_read(UC_ARM_REG_LR))
-        self.u.hook_add(UC_HOOK_CODE, compare, None, rom, rom)
+        # The o66 thunk loads PC from the literal table, entering the ROM leaf
+        # at the odd Thumb address without a new LR; cover both halves.
+        self.u.hook_add(UC_HOOK_CODE, compare, None, rom, rom + 4)
 
     def mem(self, n=128):
         p = self.next_memory
@@ -224,10 +248,10 @@ class QuickAppIconNative(unittest.TestCase):
         return self.target['lookup'] in self.executed
 
     def test_fixtures_cover_all_supported_exact_targets(self):
-        self.assertEqual(set(TARGETS), {'139', '155', '1043'})
+        self.assertEqual(set(TARGETS), {'139', '155', '1043', '1028', '1033'})
 
     def test_real_lookup_chain_and_independent_copy(self):
-        for version in TARGETS:
+        for version in self.firmware:
             with self.subTest(version=version):
                 self.machine(version)
                 # Insert a same-bucket different-hash node ahead of the match.
@@ -254,9 +278,10 @@ class QuickAppIconNative(unittest.TestCase):
                 if 'strlen' in self.target:
                     self.assertIn(self.target['strlen'], self.executed)
                 else:
-                    start = self.target['registry_lookup']
+                    spans = [self.target[key] for key in
+                             ('registry_lookup', 'hash', 'bucket_search')]
                     native_reads = {address for pc, address, _ in self.reads
-                                    if start <= pc < start + 158}
+                                    if any(start <= pc < start + 158 for start in spans)}
                     self.assertTrue({self.bucket(), collision_node, collision_node + 16,
                                      self.node, self.node + 12}.issubset(native_reads),
                                     sorted(hex(p) for p in native_reads))
@@ -268,7 +293,7 @@ class QuickAppIconNative(unittest.TestCase):
                 self.assertNotIn(0xc582f90, self.executed)
 
     def test_same_hash_same_length_key_comparison_is_not_a_record_shortcut(self):
-        for version in TARGETS:
+        for version in self.firmware:
             with self.subTest(version=version):
                 self.machine(version)
                 wrong_key = 'org.example.other'
@@ -285,10 +310,10 @@ class QuickAppIconNative(unittest.TestCase):
                                  self.path.encode() + b'\0')
 
     def test_absent_uninitialized_and_exact_service_guards(self):
-        for version in TARGETS:
+        for version in self.firmware:
             for fault, expected in (('service-null', 0), ('service-wrong', -1),
-                    ('callback-wrong', -1), ('registry-null', 0), ('registry-invalid', -1),
-                    ('registry-zero-buckets', -1), ('absent', 0), ('missing-key', 0)):
+                    ('callback-wrong', -1), ('registry-null', 0), ('registry-invalid', -3),
+                    ('registry-zero-buckets', 0), ('absent', 0), ('missing-key', 0)):
                 with self.subTest(version=version, fault=fault):
                     self.machine(version)
                     if fault.startswith('service-'):
@@ -309,7 +334,7 @@ class QuickAppIconNative(unittest.TestCase):
                     self.assertEqual(self.native_called(), fault in ('absent', 'missing-key'))
 
     def test_invalid_records_and_bounded_strings(self):
-        for version in TARGETS:
+        for version in self.firmware:
             for fault in ('app-invalid', 'app-unaligned', 'pkg-null', 'pkg-invalid',
                           'pkg-wrong', 'pkg-unterminated', 'icon-invalid',
                           'icon-unterminated', 'icon-boundary', 'node-invalid', 'node-cycle'):
@@ -331,10 +356,10 @@ class QuickAppIconNative(unittest.TestCase):
                             self.u.mem_write(p, b'/')
                     else:
                         self.word(self.node + 16, 0xdead0000 if fault.endswith('invalid') else self.node)
-                    self.assertEqual(self.call(), -1)
+                    self.assertEqual(self.call(), -3 if fault.startswith('node-') else -4)
 
     def test_selected_bucket_invalid_nodes_keys_lengths_and_cycles(self):
-        for version in TARGETS:
+        for version in self.firmware:
             for fault in ('node-unaligned', 'key-null', 'key-invalid', 'key-long',
                           'length-zero', 'length-short', 'length-long', 'two-node-cycle'):
                 with self.subTest(version=version, fault=fault):
@@ -350,7 +375,7 @@ class QuickAppIconNative(unittest.TestCase):
                     else:
                         self.word(self.node + 8, {'length-zero': 0,
                             'length-short': len(PACKAGE), 'length-long': len(PACKAGE) + 2}[fault])
-                    self.assertEqual(self.call(), -1)
+                    self.assertEqual(self.call(), -3)
                     self.assertFalse(self.native_called())
             self.machine(version)
             self.word(self.map + 4 + ((self.bucket() - self.map - 4 + 4) % 64), 0xdead0000)
@@ -358,12 +383,12 @@ class QuickAppIconNative(unittest.TestCase):
             self.assertTrue(self.native_called())
 
     def test_invalid_map_counts_alignment_and_extent(self):
-        for version in TARGETS:
+        for version in self.firmware:
             for count in (0, 3, 4097, 8192, 0xffffffff):
                 with self.subTest(version=version, count=count):
                     self.machine(version)
                     self.word(self.map, count)
-                    self.assertEqual(self.call(), -1)
+                    self.assertEqual(self.call(), 0 if count == 0 else -3)
                     self.assertFalse(self.native_called())
             for pointer in (0x2015fffc, 0x3cffffff, 0x0c0c0000, 0x2c0c0000):
                 with self.subTest(version=version, pointer=hex(pointer)):
@@ -371,11 +396,11 @@ class QuickAppIconNative(unittest.TestCase):
                     self.word(self.target['registry_slot'], pointer)
                     if pointer == 0x2015fffc:
                         self.word(pointer, 16)
-                    self.assertEqual(self.call(), -1)
+                    self.assertEqual(self.call(), -3)
                     self.assertFalse(self.native_called())
 
     def test_borrowed_owner_field_rechecks(self):
-        for version in TARGETS:
+        for version in self.firmware:
             for field in ('service', 'registry', 'package', 'icon'):
                 with self.subTest(version=version, field=field):
                     self.machine(version)
@@ -389,16 +414,18 @@ class QuickAppIconNative(unittest.TestCase):
                             self.word(address, 0)
                             changed.append(True)
                     self.u.hook_add(UC_HOOK_MEM_READ, replace, None, self.icon, self.icon)
-                    self.assertEqual(self.call(), -1)
+                    self.assertEqual(self.call(), -4)
                     self.assertEqual(changed, [True])
                     self.assertTrue(self.native_called())
 
     def test_1043_upper_user_heap_registry_records_and_strings(self):
         for base in (0x3d000000, 0x3d100000, 0x3dfbf000):
-            for version in TARGETS:
+            for version in self.firmware:
                 with self.subTest(version=version, base=hex(base)):
                     self.machine(version, memory_base=base)
-                    self.assertEqual(self.call(), 1 if version == '1043' else -1)
+                    self.assertEqual(self.call(), 1 if version == '1043' else -3)
+        if '1043' not in self.firmware:
+            self.skipTest('exact 1043 firmware is not installed')
         for field, pointer in (('map', 0x3dfbfffc),
                                ('node', 0x3dfbfff0), ('app', 0x3dfbfff8)):
             with self.subTest(field=field):
@@ -411,10 +438,10 @@ class QuickAppIconNative(unittest.TestCase):
                     self.word(self.bucket(), pointer)
                 else:
                     self.word(self.node + 12, pointer)
-                self.assertEqual(self.call(), -1)
+                self.assertEqual(self.call(), -3 if field != 'app' else -4)
 
     def test_pointer_regions_and_exact_flash_upper_bounds(self):
-        for version in TARGETS:
+        for version in self.firmware:
             for high in (TARGETS[version]['flash_high'],
                          TARGETS[version]['flash_high'] + 0x20000000, 0x20160000,
                          0x3dfc0000 if version == '1043' else 0x3d000000):
@@ -427,18 +454,19 @@ class QuickAppIconNative(unittest.TestCase):
                     self.machine(version)
                     self.u.mem_write(high - 1, b'/')
                     self.word(self.app + self.target['icon_offset'], high - 1)
-                    self.assertEqual(self.call(), -1)
+                    self.assertEqual(self.call(), -4)
                     self.machine(version)
                     self.word(self.app + self.target['icon_offset'], high)
-                    self.assertEqual(self.call(), -1)
-            for pointer in (0x0c0bffff, 0x2c0bffff, 0x1fffffff, 0x3bffffff, 0xffffffff):
+                    self.assertEqual(self.call(), -4)
+            low = TARGETS[version].get('flash_low', 0x0c0c0000)
+            for pointer in (low - 1, low - 1 + 0x20000000, 0x1fffffff, 0x3bffffff, 0xffffffff):
                 with self.subTest(version=version, pointer=hex(pointer)):
                     self.machine(version)
                     self.word(self.app + self.target['package_offset'], pointer)
-                    self.assertEqual(self.call(), -1)
+                    self.assertEqual(self.call(), -4)
 
     def test_source_format_root_and_canonical_path_guards(self):
-        for version in TARGETS:
+        for version in self.firmware:
             root = TARGETS[version]['root'] + PACKAGE + '/'
             cases = [(None, 0), ('', 0), (root + 'icon.png', -2),
                  (root + 'icon.BIN', -2), ('descriptor', -2),
@@ -465,7 +493,7 @@ class QuickAppIconNative(unittest.TestCase):
         packages = ['', '.', '..', '../bad', 'white space',
                     'a/b:c\\d!?%#;[]()', '应用/图标 🚀',
                     'x' * 255, 'é' * 127 + 'x']
-        for version in TARGETS:
+        for version in self.firmware:
             path = TARGETS[version]['root'] + 'other app/图标 %?#;[]()/图标 !.bin'
             for package in packages:
                 with self.subTest(version=version, package=package):
@@ -485,11 +513,11 @@ class QuickAppIconNative(unittest.TestCase):
                     # Even a safe path cannot excuse a mismatched record identity.
                     self.word(self.app + self.target['package_offset'],
                               self.text('wrong opaque identity'))
-                    self.assertEqual(self.call(), -1)
+                    self.assertEqual(self.call(), -4)
                     self.assertTrue(self.native_called())
 
     def test_null_bad_package_do_not_call_native(self):
-        for version in TARGETS:
+        for version in self.firmware:
             self.machine(version)
             self.assertEqual(self.call(output=0), -1)
             self.assertFalse(self.native_called())

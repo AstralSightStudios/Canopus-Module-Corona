@@ -91,8 +91,9 @@ pending refresh work, not proof that every resource or GPU operation succeeded.
   `-2005` (non-ENOENT open), `-2006` (allocation), or `-2007`
   (read/parse/validation/materialization), without converting them into startup
   failure returns. Runtime configuration errors retain `-2101` (allocation),
-  `-2102` (open), `-2103` (parse/read), or `-2104` / `-2105` (QuickApp
-  materialization).
+  `-2102` (open), `-2103` (parse/read), `-2104` / `-2105` (QuickApp
+  materialization), or `-2106` (QuickApp registry busy or inconsistent — the
+  owner task was mutating the app registry; retry the reload).
 - Configuration errors are sticky until successful **explicit configuration
   publication**, including a valid zero-rule configuration. A status query or
   successful background QuickApp resolution must not clear them. Background

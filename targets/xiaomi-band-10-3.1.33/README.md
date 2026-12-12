@@ -49,7 +49,7 @@ the value lives in the image, a byte witness the host suite re-reads.
 | LVGL global / image cache / header cache | `0x200a2328` / `0x200a2424` / `0x200a2428` | `0x200a23f0` / `0x200a24ec` / `0x200a24f0` | data-ref, cluster-relative |
 | Image / image-cache / header-cache classes | `0x2c6a8af4` / `0x2c6c06ac` / `0x2c6c0684` | `0x2c6a69ac` / `0x2c6d4564` / `0x2c6d453c` | data-ref |
 | POSIX driver / cache size / open slot | `0x200a24cc` / `0x200a24d0` / `0x200a24d8` | `0x200a2594` / `0x200a2598` / `0x200a25a0` | data-ref, cluster-relative |
-| `lv_fs_open` | `0x0c2aeea8` | `0x0c2f8861` | unique-body |
+| POSIX open callback | `0x0c2aeea9` | `0x0c2f8861` | unique-body and driver initializer |
 | Draw-buffer handlers | `0x200a2400` | `0x200a24c8` | data-ref |
 | Launcher root / cache | `0x200aac9c` / `0x200aacb4` | `0x200aad48` / `0x200aad5c` | data-ref |
 | More-page root / cache | `0x200ab318` / `0x200ab43c` | `0x200ab370` / `0x200ab49c` | data-ref |
@@ -57,7 +57,20 @@ the value lives in the image, a byte witness the host suite re-reads.
 | Notification container / list | `0x200aaca0` / `0x200ac9ac` | `0x200aad4c` / `0x200ac808` | data-ref |
 | QuickApp registry / service | `0x20081748` / `0x20081750`, service `0x2c68acd8` | `0x20081418` / `0x20081420`, `0x2c681f04` | data-ref 107/1 |
 | FreeType context / font manager | `0x200a2500` / `0x200a250c` | `0x200a25c8` / `0x200a25d4` | data-ref, cluster-relative |
-| BES D-cache sync / invalidate | `0x0c4e0e10` / `0x0c4e0c58` | same | veneer-table |
+| BES D-cache sync / invalidate | `0x0c4e0fd9` / `0x0c4e0e21` | `0x0c4e0e11` / `0x0c4e0c59` | veneer-table |
+
+Callable pointers retain the Thumb bit. Instruction witnesses and the guard
+read bytes at even addresses. The driver initializer at `0x0c2dd620` uses the
+four literals at `0x0c2dd840` through `0x0c2dd84c` for offsets 12 through 24.
+The host test copies those words from the AP image into the driver model and
+checks both the original open callback and the three adjacent callbacks.
+- The 0.3.5 package cleared bit 0 and failed driver validation (`-2008`).
+- Font reload has no firmware-level harness for o66 (the unicorn font suites
+  only cover .139/.155/.043/P65). A 3.1.33 device report described blank
+  system fonts after a reload transaction; no module-side trace was exported,
+  so the transaction is unproven on this firmware until
+  `/data/offlinelog/resource-hook-startup.log` and a status query are captured.
+The QuickApp service table at `0x2c68acd8` also stores a Thumb pointer at +12.
 
 The 13 members of the LVGL/POSIX global cluster keep their exact relative
 layout (`-0x14` through `+0x1d0` from the display slot). The host suite asserts
@@ -87,6 +100,12 @@ and 784-byte display layout; all three are re-derived here rather than inherited
 The static day/week font slots moved (`0x200a2ce4` / `0x200a2510`) because the
 bundled font set changed, while the `MiSans-Medium` name string kept its table
 position.
+
+The QuickApp lookup chain (adapter, wrapper, hashmap, DJB2, bucket search and
+the ROM comparison leaf) now executes against both exact AP images in
+`tests/firmware_quickapp_icon.py`. Resolver failures are split: `-2106`
+reports a registry busy or replaced mid-flight (retry), while `-2104` keeps
+meaning a permanent argument/identity/path failure.
 
 ## What is still open
 

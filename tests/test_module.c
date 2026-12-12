@@ -1191,6 +1191,11 @@ static int test_control_reload_status(void) {
     fire_timers(1000u); fire_timers(50u); assert_reload_status(0, 0, 0, 0, 2);
     quickapp_result = -1; fire_timers(1000u);
     assert_reload_status(-2104, 0, 0, -2104, 2);
+    quickapp_result = -3; fire_timers(1000u);
+    assert_reload_status(-2106, 0, 0, -2106, 2);
+    quickapp_result = -4; fire_timers(1000u);
+    assert_reload_status(-2106, 0, 0, -2106, 2);
+    quickapp_result = -1;
     control_signal = "resource-hook-reload-v2\tng.lst.corona\tsticky\n";
     control_config = "/resource/\t/outside/\n";
     fire_timers(1000u); assert_reload_status(-2103, 0, 0, -2103, 2);
@@ -1615,7 +1620,7 @@ static void font_status(int32_t result, uint32_t pending, uint32_t changed) {
 static int test_font_integration(void) {
     struct canopus_module_descriptor_v1 *d = &canopus_module_descriptor;
     unsigned before;
-    assert(!strcmp((const char *)d->build_id, "resource-hook-0.3.5"));
+    assert(!strcmp((const char *)d->build_id, "resource-hook-0.3.7"));
     font_status(0, 0, 0);
     font_rc = 1;
     assert(d->activate(&test_context) == 0);
@@ -2737,8 +2742,8 @@ int main(int argc, char **argv) {
     assert(d->struct_size == sizeof(*d) && d->abi_major == CANOPUS_ABI_MAJOR &&
            d->abi_minor == CANOPUS_ABI_MINOR);
     assert(!strcmp((const char *)d->module_id, "corona"));
-    assert(!strcmp((const char *)d->module_version, "0.3.5"));
-    assert(!strcmp((const char *)d->build_id, "resource-hook-0.3.5"));
+    assert(!strcmp((const char *)d->module_version, "0.3.7"));
+    assert(!strcmp((const char *)d->build_id, "resource-hook-0.3.7"));
 #if defined(RH_TARGET_P65) && RH_TARGET_P65
     assert(!strcmp((const char *)d->target_id, "redmi-watch-6-3.100.043"));
 #elif defined(RH_TARGET_1028) && RH_TARGET_1028

@@ -351,7 +351,10 @@ int rh_materialize_snapshot(const struct rh_snapshot *declarations,
                 for (k = 0; k < RH_PATH; k++) path[k] = 0;
             }
             rc = resolve(cookie, package, path);
-            if (rc < 0) { rc = rc == -2 ? -9 : -8; break; }
+            if (rc < 0) {
+                rc = rc == -2 ? -9 : (rc == -3 || rc == -4 ? -10 : -8);
+                break;
+            }
             if (!rc) continue;
             if (rc != 1) { rc = -8; break; }
             /* Never trust the resolver's path length. */

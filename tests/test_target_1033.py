@@ -107,9 +107,30 @@ class Target1033(unittest.TestCase):
         self.assertEqual(len(data), AP_SIZE)
         return candidate, data
 
+    def test_native_callables_are_thumb_pointers(self):
+        macros = self.macros()
+        self.assertEqual(macros.returncode, 0, macros.stderr)
+        # Both headers use direct XIP literals for functions and separate
+        # bounds for flash. Guard tables and byte witnesses use raw addresses.
+        functions = {name: int(value, 16) for name, value in re.findall(
+            r'^#define (RH_(?:CN|FW|LB)_\w+) (0x0c[0-9a-fA-F]{6})u$', macros.stdout, re.M)
+            if name not in ('RH_FW_QA_FLASH_START', 'RH_FW_QA_FLASH_END')}
+        self.assertIn('RH_FW_POSIX_OPEN', functions)
+        self.assertEqual([name for name, value in functions.items() if not value & 1], [])
+
+    def test_quickapp_lookup_matches_service_table(self):
+        _, data = self.firmware()
+        macros = dict(re.findall(r'^#define (RH_FW_QA_\w+) (0x[0-9a-fA-F]+)u$',
+                                 self.macros().stdout, re.M))
+        offset = int(macros['RH_FW_QA_SERVICE'], 16) - 0x2c0a0000 + 12
+        self.assertEqual(int.from_bytes(data[offset:offset + 4], 'little'),
+                         int(macros['RH_FW_QA_LOOKUP'], 16))
+
     def test_native_cache_and_backgrounds(self):
-        firmware, _ = self.firmware()
+        _, data = self.firmware()
         with tempfile.TemporaryDirectory() as tmp:
+            firmware = Path(tmp) / 'vela_ap.bin'
+            firmware.write_bytes(data)
             binary = Path(tmp) / 'test_o66_cache'
             subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', '-Wall', '-Wextra', '-Werror',
                             '-fsanitize=address,undefined', '-DRH_TARGET_1033=1',
@@ -157,16 +178,14 @@ class Target1033(unittest.TestCase):
                     if 'sha256' in witness:
                         self.assertEqual(hashlib.sha256(expected).hexdigest(), witness['sha256'])
 
-    def test_no_address_is_carried_over_from_3_1_28(self):
-        """A port must not silently reuse the previous firmware's layout."""
+    def test_only_verified_functions_share_addresses_with_3_1_28(self):
+        """The clock routines have identical entry points on both exact APs."""
         old = json.loads((ROOT / 'targets' / 'xiaomi-band-10-3.1.28' /
                           'address-map.json').read_text())
         new = json.loads((ROOT / 'targets' / TARGET / 'address-map.json').read_text())
         self.assertEqual(set(old['macros']), set(new['macros']))
         shared = [name for name, record in new['macros'].items()
                   if record['value'] == old['macros'][name]['value']]
-        # Structural constants and receipt words legitimately do not move; code
-        # and RAM addresses must.
         # Paths, capability flags, aliases and layout offsets are not
         # addresses, so they are expected to survive a firmware bump.
         stable = re.compile(
@@ -177,8 +196,13 @@ class Target1033(unittest.TestCase):
             r'IMAGE_[WH]_OFFSET|IMAGE_SOURCE_TYPE_OFFSET|SPEC_CHILD_COUNT_OFFSET|'
             r'UIKIT_MANAGER_OFFSET|MANAGER_PATH_LIST_HEAD_OFFSET|POSIX_EXPECT_CACHE_SIZE|'
             r'FR_FACE_SIZE))')
-        moved = [name for name in shared if not stable.match(name)]
-        self.assertEqual(moved, [], f'unchanged code/data addresses: {moved}')
+        unchanged = {name for name in shared if not stable.match(name)}
+        self.assertEqual(unchanged, {'RH_CN_CLOCK', 'RH_CN_LOCALTIME'})
+        for name in unchanged:
+            record = new['macros'][name]
+            self.assertEqual(record['evidence'], 'unique-body')
+            self.assertEqual(int(record['value'].rstrip('u'), 16),
+                             int(record['witnesses'][0]['address'], 16) | 1)
 
     def test_structural_offsets_match_3_1_28(self):
         """Layout offsets are re-derived, not copied, so they need their own check."""

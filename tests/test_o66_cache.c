@@ -14,13 +14,15 @@ enum {
     RB = 0x20001300, DATA = 0x20001400, PATH = 0x20001500,
     RAM = 0x20000000, FLASH = 0x0c0a0000
 };
-static uint8_t memory[0x2000], firmware[0x750000];
+static uint8_t memory[0x2000], firmware[0x750000], driver[28];
 static unsigned drops, change;
 static const struct rh_rule rules[] = {
     {"/resource/b.bin", RH_THEME_ROOT "test/b.bin"}
 };
 
 uint8_t rh_o66_read_byte(uintptr_t addr) {
+    if (addr >= RH_FW_POSIX_DRIVER && addr - RH_FW_POSIX_DRIVER < sizeof(driver))
+        return driver[addr - RH_FW_POSIX_DRIVER];
     if (addr >= FLASH && addr - FLASH < sizeof(firmware)) return firmware[addr - FLASH];
     assert(addr >= RAM && addr - RAM < sizeof(memory));
     return memory[addr - RAM];
@@ -71,6 +73,27 @@ const char *rh_calendar_context(const struct rh_calendar_config *cfg, unsigned i
 }
 int rh_calendar_image_path(char *out, const char *name) { (void)out; (void)name; return -1; }
 
+/* Use the literal pool loaded by the firmware's LVGL driver initializer.
+ * A model populated from the target macros would hide a missing Thumb bit. */
+static void check_driver(void) {
+#if defined(RH_TARGET_1033) && RH_TARGET_1033
+    const uint32_t pool = 0x0c2dd830u;
+#else
+    const uint32_t pool = 0x0c3250bcu;
+#endif
+    assert(rh_o66_test_word(pool) == (uintptr_t)rh_platform_driver());
+    driver[0] = '/';
+    memcpy(driver + 12, firmware + (pool - FLASH) + 16, 16);
+    assert(rh_platform_driver_valid());
+    assert((uintptr_t)rh_platform_slot() == RH_FW_POSIX_OPEN_SLOT);
+    assert((uintptr_t)rh_platform_original() == rh_o66_test_word(RH_FW_POSIX_OPEN_SLOT));
+    for (unsigned i = 16; i <= 24; i += 4) {
+        driver[i] ^= 1;
+        assert(!rh_platform_driver_valid());
+        driver[i] ^= 1;
+    }
+}
+
 static void setup(void) {
     memset(memory, 0, sizeof(memory));
     put(HEADER, RH_FW_HEADER_CACHE_CLASS);
@@ -98,6 +121,7 @@ int main(int argc, char **argv) {
     assert(fclose(file) == 0);
     struct rh_mapping_view view = rh_rules_view(rules, 1);
     assert(rh_o66_guard());
+    check_driver();
     setup();
     /* Any single byte of a guarded entry must break the identity check. */
     const uint32_t guarded = RH_CN_INVALIDATE_BUF & ~1u;

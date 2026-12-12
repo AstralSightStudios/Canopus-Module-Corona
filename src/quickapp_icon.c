@@ -128,20 +128,26 @@ static int equal(const char *a, const char *b) {
  * Preflight precisely the selected bucket with bounded, readable keys/nodes;
  * the owner-task contract keeps this view stable through the native call.
  * The real native lookup still selects the record (we do not substitute a
- * private name map or scan the secondary registry). */
+ * private name map or scan the secondary registry).
+ * Returns 1 when the selected bucket is consistent, 0 when the registry is
+ * empty (the native lookup would miss too), and -3 for a registry that is
+ * unaligned, out of extent, or has a torn/malformed selected bucket chain.
+ * The caller reports -3 separately from permanent failures: app install and
+ * uninstall legitimately mutate the registry while a reload waits. */
 static int registry_valid(uint32_t map, const char *package, char scratch[RH_PATH]) {
     uint32_t count, hash = 5381u, node, steps = 0, i;
-    if ((map & 3u) || !ram(map, 4)) return 0;
+    if ((map & 3u) || !ram(map, 4)) return -3;
     count = word(map);
-    if (!count || count > 4096u || (count & (count - 1u)) ||
-        !ram(map, 4u * (count + 1u))) return 0;
+    if (!count) return 0;
+    if (count > 4096u || (count & (count - 1u)) ||
+        !ram(map, 4u * (count + 1u))) return -3;
     for (i = 0; package[i]; ++i) hash = hash * 33u + (unsigned char)package[i];
     node = word(map + 4u * (1u + (hash & (count - 1u))));
     while (node) {
         int n;
-        if (++steps > 1024u || (node & 3u) || !ram(node, 20)) return 0;
+        if (++steps > 1024u || (node & 3u) || !ram(node, 20)) return -3;
         n = string(word(node + 4u), scratch);
-        if (n < 0 || word(node + 8u) != (uint32_t)n + 1u) return 0;
+        if (n < 0 || word(node + 8u) != (uint32_t)n + 1u) return -3;
         node = word(node + 16u);
     }
     return 1;
@@ -190,7 +196,12 @@ static int valid_icon_path(const char *path, uint32_t length) {
 int rh_platform_quickapp_icon_path(const char *package, char out[RH_PATH]) {
     char identity[RH_PATH], path[RH_PATH];
     uint32_t service, map, app, pkg, icon, i, n;
-    int length;
+    int length, registry;
+    /* Resolver contract: 1 = resolved path, 0 = not registered (skip),
+     * -1 = permanent argument/identity/path-policy failure, -2 = registered
+     * path rejected by policy, -3 = registry busy/inconsistent and -4 = record
+     * busy/replaced (both transient; config.c reports them as -2106 so a
+     * receipt can ask for an immediate retry instead of blaming the config). */
     if (!out) return -1;
     out[0] = 0;
     if (!package) return -1;
@@ -207,16 +218,17 @@ int rh_platform_quickapp_icon_path(const char *package, char out[RH_PATH]) {
     if (service != QA_SERVICE || word(QA_SERVICE + 12u) != QA_LOOKUP) return -1;
     map = word(QA_REGISTRY_SLOT);
     if (!map) return 0;
-    if (!registry_valid(map, package, identity)) return -1;
+    registry = registry_valid(map, package, identity);
+    if (registry <= 0) return registry;
     app = lookup(QA_LOOKUP, package);
     if (!app) return 0;
-    if ((app & 3u) || !ram(app, QA_ICON_OFFSET + 4u)) return -1;
+    if ((app & 3u) || !ram(app, QA_ICON_OFFSET + 4u)) return -4;
     pkg = word(app + QA_PACKAGE_OFFSET);
     icon = word(app + QA_ICON_OFFSET);
-    if (string(pkg, identity) < 0 || !equal(identity, package)) return -1;
+    if (string(pkg, identity) < 0 || !equal(identity, package)) return -4;
     if (!icon) return 0;
     length = string(icon, path);
-    if (length < 0) return -1;
+    if (length < 0) return -4;
     if (!length) return 0;
     if (path[0] != '/') return -2;
     if (!safe_path(path)) return -1;
@@ -226,7 +238,7 @@ int rh_platform_quickapp_icon_path(const char *package, char out[RH_PATH]) {
     /* Recheck the borrowed owner fields before publishing the independent copy.
      * This detects replacement, not arbitrary races; owner task is mandatory. */
     if (word(QA_SERVICE_SLOT) != service || word(QA_REGISTRY_SLOT) != map ||
-        word(app + QA_PACKAGE_OFFSET) != pkg || word(app + QA_ICON_OFFSET) != icon) return -1;
+        word(app + QA_PACKAGE_OFFSET) != pkg || word(app + QA_ICON_OFFSET) != icon) return -4;
     for (i = 0; i <= (uint32_t)length; ++i) out[i] = path[i];
     return 1;
 }

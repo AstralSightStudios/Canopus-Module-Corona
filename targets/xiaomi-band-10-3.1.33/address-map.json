@@ -26,7 +26,7 @@
    "function_entry": "0xc471b80",
    "source": "0xc471b80",
    "source_witness": "0x0c471b80",
-   "value": "0x0c471ef8u",
+   "value": "0x0c471ef9u",
    "witnesses": [
     {
      "address": "0x0c471ef8",
@@ -77,7 +77,7 @@
    "function_entry": "0xc2bcb6c",
    "source": "0xc2bcb6c",
    "source_witness": "0x0c2bcb6c",
-   "value": "0x0c26cbc0u",
+   "value": "0x0c26cbc1u",
    "witnesses": [
     {
      "address": "0x0c26cbc0",
@@ -91,7 +91,7 @@
    "evidence": "unique-body",
    "function_entry": "0x0c2bccdc",
    "source": "0x0c2bccdc",
-   "value": "0x0c26cd30u",
+   "value": "0x0c26cd31u",
    "witnesses": [
     {
      "address": "0x0c26cd30",
@@ -106,7 +106,7 @@
    "function_entry": "0xc4e0c58",
    "source": "0xc4e0c58",
    "source_witness": "0x0c4e0c58",
-   "value": "0x0c4e0e20u",
+   "value": "0x0c4e0e21u",
    "witnesses": [
     {
      "address": "0x0c4e0e20",
@@ -121,7 +121,7 @@
    "function_entry": "0xc4e0e10",
    "source": "0xc4e0e10",
    "source_witness": "0x0c4e0e10",
-   "value": "0x0c4e0fd8u",
+   "value": "0x0c4e0fd9u",
    "witnesses": [
     {
      "address": "0x0c4e0fd8",
@@ -135,7 +135,7 @@
    "evidence": "caller-consensus 62/62",
    "function_entry": "0x0c233b28",
    "source": "0x0c233b28",
-   "value": "0x0c238998u",
+   "value": "0x0c238999u",
    "witnesses": [
     {
      "address": "0x0c238998",
@@ -150,7 +150,7 @@
    "function_entry": "0xc0ea200",
    "source": "0xc0ea200",
    "source_witness": "0x0c0ea200",
-   "value": "0x0c0ea200u",
+   "value": "0x0c0ea201u",
    "witnesses": [
     {
      "address": "0x0c0ea200",
@@ -165,7 +165,7 @@
    "function_entry": "0xc2bce2e",
    "source": "0xc2bce2e",
    "source_witness": "0x0c2bce2e",
-   "value": "0x0c26ce82u",
+   "value": "0x0c26ce83u",
    "witnesses": [
     {
      "address": "0x0c26ce82",
@@ -179,7 +179,7 @@
    "evidence": "unique-body",
    "function_entry": "0x0c2c38d0",
    "source": "0x0c2c38d0",
-   "value": "0x0c27372cu",
+   "value": "0x0c27372du",
    "witnesses": [
     {
      "address": "0x0c27372c",
@@ -194,7 +194,7 @@
    "function_entry": "0xc4e5d70",
    "source": "0xc4e5d70",
    "source_witness": "0x0c4e5d70",
-   "value": "0x0c4e6d18u",
+   "value": "0x0c4e6d19u",
    "witnesses": [
     {
      "address": "0x0c4e6d18",
@@ -208,7 +208,7 @@
    "evidence": "unique-body",
    "function_entry": "0x0c355d68",
    "source": "0x0c355d68",
-   "value": "0x0c3159fcu",
+   "value": "0x0c3159fdu",
    "witnesses": [
     {
      "address": "0x0c3159fc",
@@ -228,7 +228,7 @@
    "function_entry": "0xc351658",
    "source": "0xc351658",
    "source_witness": "0x0c351658",
-   "value": "0x0c312da0u",
+   "value": "0x0c312da1u",
    "witnesses": [
     {
      "address": "0x0c312da0",
@@ -267,7 +267,7 @@
    "function_entry": "0xc384e6c",
    "source": "0xc384e6c",
    "source_witness": "0x0c384e6c",
-   "value": "0x0c3838dcu",
+   "value": "0x0c3838ddu",
    "witnesses": [
     {
      "address": "0x0c3838dc",
@@ -282,7 +282,7 @@
    "function_entry": "0xc2bce64",
    "source": "0xc2bce64",
    "source_witness": "0x0c2bce64",
-   "value": "0x0c26ceb8u",
+   "value": "0x0c26ceb9u",
    "witnesses": [
     {
      "address": "0x0c26ceb8",
@@ -302,7 +302,7 @@
    "function_entry": "0xc29d11c",
    "source": "0xc29d11c",
    "source_witness": "0x0c29d11c",
-   "value": "0x0c2bead4u",
+   "value": "0x0c2bead5u",
    "witnesses": [
     {
      "address": "0x0c2bead4",
@@ -317,7 +317,7 @@
    "function_entry": "0xc55ad24",
    "source": "0xc55ad24",
    "source_witness": "0x0c55ad24",
-   "value": "0x0c55be6cu",
+   "value": "0x0c55be6du",
    "witnesses": [
     {
      "address": "0x0c55be6c",
@@ -332,7 +332,7 @@
    "function_entry": "0xc22d4f4",
    "source": "0xc22d4f4",
    "source_witness": "0x0c22d4f4",
-   "value": "0x0c232078u",
+   "value": "0x0c232079u",
    "witnesses": [
     {
      "address": "0x0c232078",
@@ -347,7 +347,7 @@
    "function_entry": "0xc2c38a0",
    "source": "0xc2c38a0",
    "source_witness": "0x0c2c38a0",
-   "value": "0x0c2736fcu",
+   "value": "0x0c2736fdu",
    "witnesses": [
     {
      "address": "0x0c2736fc",
@@ -361,7 +361,7 @@
    "evidence": "unique-body",
    "function_entry": "0x0c3825fc",
    "source": "0x0c3825fc",
-   "value": "0x0c37dae4u",
+   "value": "0x0c37dae5u",
    "witnesses": [
     {
      "address": "0x0c37dae4",
@@ -376,7 +376,7 @@
    "function_entry": "0xc34ce10",
    "source": "0xc34ce10",
    "source_witness": "0x0c34ce10",
-   "value": "0x0c30b8bcu",
+   "value": "0x0c30b8bdu",
    "witnesses": [
     {
      "address": "0x0c30b8bc",
@@ -391,7 +391,7 @@
    "function_entry": "0xc31e6bc",
    "source": "0xc31e6bc",
    "source_witness": "0x0c31e6bc",
-   "value": "0x0c2d8348u",
+   "value": "0x0c2d8349u",
    "witnesses": [
     {
      "address": "0x0c2d8348",
@@ -406,7 +406,7 @@
    "function_entry": "0xc347b8c",
    "source": "0xc347b8c",
    "source_witness": "0x0c347b8c",
-   "value": "0x0c30901cu",
+   "value": "0x0c30901du",
    "witnesses": [
     {
      "address": "0x0c30901c",
@@ -421,7 +421,7 @@
    "function_entry": "0xc34db6c",
    "source": "0xc34db6c",
    "source_witness": "0x0c34db6c",
-   "value": "0x0c30c730u",
+   "value": "0x0c30c731u",
    "witnesses": [
     {
      "address": "0x0c30c730",
@@ -436,7 +436,7 @@
    "function_entry": "0xc11cff0",
    "source": "0xc11cff0",
    "source_witness": "0x0c11cff0",
-   "value": "0x0c11cff0u",
+   "value": "0x0c11cff1u",
    "witnesses": [
     {
      "address": "0x0c11cff0",
@@ -451,7 +451,7 @@
    "function_entry": "0xc2bdc48",
    "source": "0xc2bdc48",
    "source_witness": "0x0c2bdc48",
-   "value": "0x0c26d960u",
+   "value": "0x0c26d961u",
    "witnesses": [
     {
      "address": "0x0c26d960",
@@ -466,7 +466,7 @@
    "function_entry": "0xc52f840",
    "source": "0xc52f840",
    "source_witness": "0x0c52f840",
-   "value": "0x0c530c10u",
+   "value": "0x0c530c11u",
    "witnesses": [
     {
      "address": "0x0c530c10",
@@ -513,7 +513,7 @@
    "function_entry": "0xc22d6aa",
    "source": "0xc22d6aa",
    "source_witness": "0x0c22d6aa",
-   "value": "0x0c23222eu",
+   "value": "0x0c23222fu",
    "witnesses": [
     {
      "address": "0x0c23222e",
@@ -528,7 +528,7 @@
    "function_entry": "0xc382694",
    "source": "0xc382694",
    "source_witness": "0x0c382694",
-   "value": "0x0c3826f0u",
+   "value": "0x0c3826f1u",
    "witnesses": [
     {
      "address": "0x0c3826f0",
@@ -540,14 +540,14 @@
   },
   "RH_CN_SCREEN_ACTIVE": {
    "evidence": "o66-shared-adapter",
-   "value": "0x0c26a464u"
+   "value": "0x0c26a465u"
   },
   "RH_CN_SIZE": {
    "evidence": "callees+callers+adjacency+adjacency",
    "function_entry": "0xc2bcc22",
    "source": "0xc2bcc22",
    "source_witness": "0x0c2bcc22",
-   "value": "0x0c26cc76u",
+   "value": "0x0c26cc77u",
    "witnesses": [
     {
      "address": "0x0c26cc76",
@@ -562,7 +562,7 @@
    "function_entry": "0xc46bd6c",
    "source": "0xc46bd6c",
    "source_witness": "0x0c46bd6c",
-   "value": "0x0c46a450u",
+   "value": "0x0c46a451u",
    "witnesses": [
     {
      "address": "0x0c46a450",
@@ -577,7 +577,7 @@
    "function_entry": "0xc46bde4",
    "source": "0xc46bde4",
    "source_witness": "0x0c46bde4",
-   "value": "0x0c46a4c8u",
+   "value": "0x0c46a4c9u",
    "witnesses": [
     {
      "address": "0x0c46a4c8",
@@ -592,7 +592,7 @@
    "function_entry": "0xc2bce90",
    "source": "0xc2bce90",
    "source_witness": "0x0c2bce90",
-   "value": "0x0c26cee4u",
+   "value": "0x0c26cee5u",
    "witnesses": [
     {
      "address": "0x0c26cee4",
@@ -606,7 +606,7 @@
    "evidence": "unique-prefix 12/12",
    "function_entry": "0x0c5615f8",
    "source": "0x0c5615f8",
-   "value": "0x0c562740u",
+   "value": "0x0c562741u",
    "witnesses": [
     {
      "address": "0x0c562740",
@@ -621,7 +621,7 @@
    "function_entry": "0xc2b4b20",
    "source": "0xc2b4b20",
    "source_witness": "0x0c2b4b20",
-   "value": "0x0c2d4ed8u",
+   "value": "0x0c2d4ed9u",
    "witnesses": [
     {
      "address": "0x0c2d4ed8",
@@ -636,7 +636,7 @@
    "function_entry": "0xc322c54",
    "source": "0xc322c54",
    "source_witness": "0x0c322c54",
-   "value": "0x0c2dc204u",
+   "value": "0x0c2dc205u",
    "witnesses": [
     {
      "address": "0x0c2dc204",
@@ -659,7 +659,7 @@
    "function_entry": "0xc4f5714",
    "source": "0xc4f5714",
    "source_witness": "0x0c4f5714",
-   "value": "0x0c4f6facu",
+   "value": "0x0c4f6fadu",
    "witnesses": [
     {
      "address": "0x0c4f6fac",
@@ -674,7 +674,7 @@
    "function_entry": "0xc29d11c",
    "source": "0xc29d11c",
    "source_witness": "0x0c29d11c",
-   "value": "0x0c2bead4u",
+   "value": "0x0c2bead5u",
    "witnesses": [
     {
      "address": "0x0c2bead4",
@@ -694,7 +694,7 @@
    "function_entry": "0xc29ac8c",
    "source": "0xc29ac8c",
    "source_witness": "0x0c29ac8c",
-   "value": "0x0c2bb550u",
+   "value": "0x0c2bb551u",
    "witnesses": [
     {
      "address": "0x0c2bb550",
@@ -717,7 +717,7 @@
    "function_entry": "0xc2b9714",
    "source": "0xc2b9714",
    "source_witness": "0x0c2b9714",
-   "value": "0x0c26a340u",
+   "value": "0x0c26a341u",
    "witnesses": [
     {
      "address": "0x0c26a340",
@@ -741,7 +741,7 @@
    "function_entry": "0xc2b96f4",
    "source": "0xc2b96f4",
    "source_witness": "0x0c2b96f4",
-   "value": "0x0c26a320u",
+   "value": "0x0c26a321u",
    "witnesses": [
     {
      "address": "0x0c26a320",
@@ -756,7 +756,7 @@
    "function_entry": "0xc3515a8",
    "source": "0xc3515a8",
    "source_witness": "0x0c3515a8",
-   "value": "0x0c312cf0u",
+   "value": "0x0c312cf1u",
    "witnesses": [
     {
      "address": "0x0c312cf0",
@@ -771,7 +771,7 @@
    "function_entry": "0xc528be0",
    "source": "0xc528be0",
    "source_witness": "0x0c528be0",
-   "value": "0x0c529f8cu",
+   "value": "0x0c529f8du",
    "witnesses": [
     {
      "address": "0x0c529f8c",
@@ -786,7 +786,7 @@
    "function_entry": "0xc350148",
    "source": "0xc350148",
    "source_witness": "0x0c350148",
-   "value": "0x0c3110f4u",
+   "value": "0x0c3110f5u",
    "witnesses": [
     {
      "address": "0x0c3110f4",
@@ -801,7 +801,7 @@
    "function_entry": "0xc12d334",
    "source": "0xc12d340",
    "source_witness": "0x0c12d340",
-   "value": "0x0c12d32au",
+   "value": "0x0c12d32bu",
    "witnesses": [
     {
      "address": "0x0c12d32a",
@@ -816,7 +816,7 @@
    "function_entry": "0xc3280f8",
    "source": "0xc3280f8",
    "source_witness": "0x0c3280f8",
-   "value": "0x0c2d9ee6u",
+   "value": "0x0c2d9ee7u",
    "witnesses": [
     {
      "address": "0x0c2d9ee6",
@@ -831,7 +831,7 @@
    "function_entry": "0xc4f56fc",
    "source": "0xc4f56fc",
    "source_witness": "0x0c4f56fc",
-   "value": "0x0c4f6f94u",
+   "value": "0x0c4f6f95u",
    "witnesses": [
     {
      "address": "0x0c4f6f94",
@@ -846,7 +846,7 @@
    "function_entry": "0xc322d28",
    "source": "0xc322d28",
    "source_witness": "0x0c322d28",
-   "value": "0x0c2dc2d8u",
+   "value": "0x0c2dc2d9u",
    "witnesses": [
     {
      "address": "0x0c2dc2d8",
@@ -861,7 +861,7 @@
    "function_entry": "0xc322be0",
    "source": "0xc322be0",
    "source_witness": "0x0c322be0",
-   "value": "0x0c2dc190u",
+   "value": "0x0c2dc191u",
    "witnesses": [
     {
      "address": "0x0c2dc190",
@@ -891,7 +891,7 @@
    "function_entry": "0xc2f63e0",
    "source": "0xc2f63e0",
    "source_witness": "0x0c2f63e0",
-   "value": "0x0c2a4718u",
+   "value": "0x0c2a4719u",
    "witnesses": [
     {
      "address": "0x0c2a4718",
@@ -906,7 +906,7 @@
    "function_entry": "0xc2f3bf8",
    "source": "0xc2f3bf8",
    "source_witness": "0x0c2f3bf8",
-   "value": "0x0c2a9586u",
+   "value": "0x0c2a9587u",
    "witnesses": [
     {
      "address": "0x0c2a9586",
@@ -921,7 +921,7 @@
    "function_entry": "0xc2f3d10",
    "source": "0xc2f3d10",
    "source_witness": "0x0c2f3d10",
-   "value": "0x0c2a1c4cu",
+   "value": "0x0c2a1c4du",
    "witnesses": [
     {
      "address": "0x0c2a1c4c",
@@ -936,7 +936,7 @@
    "function_entry": "0xc2f3d88",
    "source": "0xc2f3d88",
    "source_witness": "0x0c2f3d88",
-   "value": "0x0c2a9554u",
+   "value": "0x0c2a9555u",
    "witnesses": [
     {
      "address": "0x0c2a9554",
@@ -955,7 +955,7 @@
    "function_entry": "0xc327eb4",
    "source": "0xc327eb4",
    "source_witness": "0x0c327eb4",
-   "value": "0x0c2d99f4u",
+   "value": "0x0c2d99f5u",
    "witnesses": [
     {
      "address": "0x0c2d99f4",
@@ -970,7 +970,7 @@
    "function_entry": "0xc126bb4",
    "source": "0xc126bb4",
    "source_witness": "0x0c126bb4",
-   "value": "0x0c12cac4u",
+   "value": "0x0c12cac5u",
    "witnesses": [
     {
      "address": "0x0c12cac4",
@@ -985,7 +985,7 @@
    "function_entry": "0xc2f2d8c",
    "source": "0xc2f2d8c",
    "source_witness": "0x0c2f2d8c",
-   "value": "0x0c2a137cu",
+   "value": "0x0c2a137du",
    "witnesses": [
     {
      "address": "0x0c2a137c",
@@ -1000,7 +1000,7 @@
    "function_entry": "0xc2f3dbc",
    "source": "0xc2f3dbc",
    "source_witness": "0x0c2f3dbc",
-   "value": "0x0c2a95e8u",
+   "value": "0x0c2a95e9u",
    "witnesses": [
     {
      "address": "0x0c2a95e8",
@@ -1015,7 +1015,7 @@
    "function_entry": "0xc2ec8e4",
    "source": "0xc2ec8e4",
    "source_witness": "0x0c2ec8e4",
-   "value": "0x0c2a1198u",
+   "value": "0x0c2a1199u",
    "witnesses": [
     {
      "address": "0x0c2a1198",
@@ -1030,7 +1030,7 @@
    "function_entry": "0xc2ec8e4",
    "source": "0xc2ec8e4",
    "source_witness": "0x0c2ec8e4",
-   "value": "0x0c2a1198u",
+   "value": "0x0c2a1199u",
    "witnesses": [
     {
      "address": "0x0c2a1198",
@@ -1050,7 +1050,7 @@
    "function_entry": "0xc31f3ce",
    "source": "0xc31f3ce",
    "source_witness": "0x0c31f3ce",
-   "value": "0x0c2d89c0u",
+   "value": "0x0c2d89c1u",
    "witnesses": [
     {
      "address": "0x0c2d89c0",
@@ -1065,7 +1065,7 @@
    "function_entry": "0xc2f4024",
    "source": "0xc2f4024",
    "source_witness": "0x0c2f4024",
-   "value": "0x0c2a9a74u",
+   "value": "0x0c2a9a75u",
    "witnesses": [
     {
      "address": "0x0c2a9a74",
@@ -1080,7 +1080,7 @@
    "function_entry": "0xc2f2546",
    "source": "0xc2f2546",
    "source_witness": "0x0c2f2546",
-   "value": "0x0c2a8a3eu",
+   "value": "0x0c2a8a3fu",
    "witnesses": [
     {
      "address": "0x0c2a8a3e",
@@ -1095,7 +1095,7 @@
    "function_entry": "0xc2f3ea8",
    "source": "0xc2f3ea8",
    "source_witness": "0x0c2f3ea8",
-   "value": "0x0c2a98f8u",
+   "value": "0x0c2a98f9u",
    "witnesses": [
     {
      "address": "0x0c2a98f8",
@@ -1110,7 +1110,7 @@
    "function_entry": "0xc2f2540",
    "source": "0xc2f2540",
    "source_witness": "0x0c2f2540",
-   "value": "0x0c2a8a38u",
+   "value": "0x0c2a8a39u",
    "witnesses": [
     {
      "address": "0x0c2a8a38",
@@ -1125,7 +1125,7 @@
    "function_entry": "0xc2f3c3e",
    "source": "0xc2f3c3e",
    "source_witness": "0x0c2f3c3e",
-   "value": "0x0c2a95ccu",
+   "value": "0x0c2a95cdu",
    "witnesses": [
     {
      "address": "0x0c2a95cc",
@@ -1140,7 +1140,7 @@
    "function_entry": "0xc2f2578",
    "source": "0xc2f2578",
    "source_witness": "0x0c2f2578",
-   "value": "0x0c2a8a70u",
+   "value": "0x0c2a8a71u",
    "witnesses": [
     {
      "address": "0x0c2a8a70",
@@ -1155,7 +1155,7 @@
    "function_entry": "0xc2fb85c",
    "source": "0xc2fb85c",
    "source_witness": "0x0c2fb85c",
-   "value": "0x0c2b0340u",
+   "value": "0x0c2b0341u",
    "witnesses": [
     {
      "address": "0x0c2b0340",
@@ -1170,7 +1170,7 @@
    "function_entry": "0xc2f426c",
    "source": "0xc2f426c",
    "source_witness": "0x0c2f426c",
-   "value": "0x0c2a9d04u",
+   "value": "0x0c2a9d05u",
    "witnesses": [
     {
      "address": "0x0c2a9d04",
@@ -1185,7 +1185,7 @@
    "function_entry": "0xc2ca96c",
    "source": "0xc2ca96c",
    "source_witness": "0x0c2ca96c",
-   "value": "0x0c27aa74u",
+   "value": "0x0c27aa75u",
    "witnesses": [
     {
      "address": "0x0c27aa74",
@@ -1205,7 +1205,7 @@
    "function_entry": "0xc2c9788",
    "source": "0xc2c9788",
    "source_witness": "0x0c2c9788",
-   "value": "0x0c2795e4u",
+   "value": "0x0c2795e5u",
    "witnesses": [
     {
      "address": "0x0c2795e4",
@@ -1220,7 +1220,7 @@
    "function_entry": "0xc2d03a8",
    "source": "0xc2d03a8",
    "source_witness": "0x0c2d03a8",
-   "value": "0x0c281d40u",
+   "value": "0x0c281d41u",
    "witnesses": [
     {
      "address": "0x0c281d40",
@@ -1273,7 +1273,7 @@
    "function_entry": "0xc2c38a0",
    "source": "0xc2c38a0",
    "source_witness": "0x0c2c38a0",
-   "value": "0x0c2736fcu",
+   "value": "0x0c2736fdu",
    "witnesses": [
     {
      "address": "0x0c2736fc",
@@ -1306,7 +1306,7 @@
    "function_entry": "0xc34ce10",
    "source": "0xc34ce10",
    "source_witness": "0x0c34ce10",
-   "value": "0x0c30b8bcu",
+   "value": "0x0c30b8bdu",
    "witnesses": [
     {
      "address": "0x0c30b8bc",
@@ -1329,7 +1329,7 @@
    "function_entry": "0xc2bb4f4",
    "source": "0xc2bb4f4",
    "source_witness": "0x0c2bb4f4",
-   "value": "0x0c26be30u",
+   "value": "0x0c26be31u",
    "witnesses": [
     {
      "address": "0x0c26be30",
@@ -1348,7 +1348,7 @@
    "function_entry": "0xc2b8194",
    "source": "0xc2b8194",
    "source_witness": "0x0c2b8194",
-   "value": "0x0c268e10u",
+   "value": "0x0c268e11u",
    "witnesses": [
     {
      "address": "0x0c268e10",
@@ -1363,7 +1363,7 @@
    "function_entry": "0xc2bbe6c",
    "source": "0xc2bbe6c",
    "source_witness": "0x0c2bbe6c",
-   "value": "0x0c26c51cu",
+   "value": "0x0c26c51du",
    "witnesses": [
     {
      "address": "0x0c26c51c",
@@ -1378,7 +1378,7 @@
    "function_entry": "0xc2bc984",
    "source": "0xc2bc984",
    "source_witness": "0x0c2bc984",
-   "value": "0x0c26c9d8u",
+   "value": "0x0c26c9d9u",
    "witnesses": [
     {
      "address": "0x0c26c9d8",
@@ -1393,7 +1393,7 @@
    "function_entry": "0xc2b9660",
    "source": "0xc2b9660",
    "source_witness": "0x0c2b9660",
-   "value": "0x0c26a28cu",
+   "value": "0x0c26a28du",
    "witnesses": [
     {
      "address": "0x0c26a28c",
@@ -1422,7 +1422,7 @@
    "function_entry": "0xc2f8860",
    "source": "0xc2f8860",
    "source_witness": "0x0c2f8860",
-   "value": "0x0c2aeea8u",
+   "value": "0x0c2aeea9u",
    "witnesses": [
     {
      "address": "0x0c2aeea8",
@@ -1434,15 +1434,15 @@
   },
   "RH_FW_POSIX_OPEN_B": {
    "evidence": "o66-shared-adapter",
-   "value": "0x0c2aef20u"
+   "value": "0x0c2aef21u"
   },
   "RH_FW_POSIX_OPEN_C": {
    "evidence": "o66-shared-adapter",
-   "value": "0x0c2aef64u"
+   "value": "0x0c2aef65u"
   },
   "RH_FW_POSIX_OPEN_D": {
    "evidence": "o66-shared-adapter",
-   "value": "0x0c2aefb4u"
+   "value": "0x0c2aefb5u"
   },
   "RH_FW_POSIX_OPEN_SLOT": {
    "evidence": "data-ref 1/1",
@@ -1471,7 +1471,7 @@
    "function_entry": "0xc471b80",
    "source": "0xc471b80",
    "source_witness": "0x0c471b80",
-   "value": "0x0c471ef8u",
+   "value": "0x0c471ef9u",
    "witnesses": [
     {
      "address": "0x0c471ef8",
@@ -1550,7 +1550,7 @@
    "function_entry": "0xc4e0c58",
    "source": "0xc4e0c58",
    "source_witness": "0x0c4e0c58",
-   "value": "0x0c4e0e20u",
+   "value": "0x0c4e0e21u",
    "witnesses": [
     {
      "address": "0x0c4e0e20",
@@ -1565,7 +1565,7 @@
    "function_entry": "0xc4e0e10",
    "source": "0xc4e0e10",
    "source_witness": "0x0c4e0e10",
-   "value": "0x0c4e0fd8u",
+   "value": "0x0c4e0fd9u",
    "witnesses": [
     {
      "address": "0x0c4e0fd8",
@@ -1580,7 +1580,7 @@
    "function_entry": "0xc31ec76",
    "source": "0xc31ec76",
    "source_witness": "0x0c31ec76",
-   "value": "0x0c2da388u",
+   "value": "0x0c2da389u",
    "witnesses": [
     {
      "address": "0x0c2da388",
@@ -1599,7 +1599,7 @@
    "function_entry": "0xc2c2144",
    "source": "0xc2c2144",
    "source_witness": "0x0c2c2144",
-   "value": "0x0c271fa0u",
+   "value": "0x0c271fa1u",
    "witnesses": [
     {
      "address": "0x0c271fa0",
@@ -1616,14 +1616,14 @@
   },
   "RH_LB_DRAW_IMAGE_INIT": {
    "evidence": "o66-shared-adapter",
-   "value": "0x0c272a82u"
+   "value": "0x0c272a83u"
   },
   "RH_LB_EVENT_ARRAY_AT": {
    "evidence": "unique-body",
    "function_entry": "0xc31ebb0",
    "source": "0xc31ebb0",
    "source_witness": "0x0c31ebb0",
-   "value": "0x0c2d879cu",
+   "value": "0x0c2d879du",
    "witnesses": [
     {
      "address": "0x0c2d879c",
@@ -1638,7 +1638,7 @@
    "function_entry": "0xc31eb90",
    "source": "0xc31eb90",
    "source_witness": "0x0c31eb90",
-   "value": "0x0c2dc724u",
+   "value": "0x0c2dc725u",
    "witnesses": [
     {
      "address": "0x0c2dc724",
@@ -1661,7 +1661,7 @@
    "function_entry": "0xc55ad24",
    "source": "0xc55ad24",
    "source_witness": "0x0c55ad24",
-   "value": "0x0c55be6cu",
+   "value": "0x0c55be6du",
    "witnesses": [
     {
      "address": "0x0c55be6c",
@@ -1676,7 +1676,7 @@
    "function_entry": "0xc2bd360",
    "source": "0xc2bd360",
    "source_witness": "0x0c2bd360",
-   "value": "0x0c26d3c0u",
+   "value": "0x0c26d3c1u",
    "witnesses": [
     {
      "address": "0x0c26d3c0",
@@ -1723,7 +1723,7 @@
    "function_entry": "0xc4e1280",
    "source": "0xc4e1280",
    "source_witness": "0x0c4e1280",
-   "value": "0x0c4e1448u",
+   "value": "0x0c4e1449u",
    "witnesses": [
     {
      "address": "0x0c4e1448",
@@ -1773,7 +1773,7 @@
   },
   "RH_LB_OBJECT_ADD_STYLE": {
    "evidence": "o66-shared-adapter",
-   "value": "0x0c26c7a8u"
+   "value": "0x0c26c7a9u"
   },
   "RH_LB_OBJECT_CLASS": {
    "evidence": "o66-shared-adapter",
@@ -1784,7 +1784,7 @@
    "function_entry": "0xc2b7c40",
    "source": "0xc2b7c40",
    "source_witness": "0x0c2b7c40",
-   "value": "0x0c268964u",
+   "value": "0x0c268965u",
    "witnesses": [
     {
      "address": "0x0c268964",
@@ -1799,7 +1799,7 @@
    "function_entry": "0xc2b7cf0",
    "source": "0xc2b7cf0",
    "source_witness": "0x0c2b7cf0",
-   "value": "0x0c268a14u",
+   "value": "0x0c268a15u",
    "witnesses": [
     {
      "address": "0x0c268a14",
@@ -1811,18 +1811,18 @@
   },
   "RH_LB_OBJECT_GET_CHILD": {
    "evidence": "o66-shared-adapter",
-   "value": "0x0c269f08u"
+   "value": "0x0c269f09u"
   },
   "RH_LB_OBJECT_REMOVE_STYLE": {
    "evidence": "o66-shared-adapter",
-   "value": "0x0c26c698u"
+   "value": "0x0c26c699u"
   },
   "RH_LB_RECT_DRAW": {
    "evidence": "unique-body",
    "function_entry": "0xc2c39c0",
    "source": "0xc2c39c0",
    "source_witness": "0x0c2c39c0",
-   "value": "0x0c27381cu",
+   "value": "0x0c27381du",
    "witnesses": [
     {
      "address": "0x0c27381c",
@@ -1837,7 +1837,7 @@
    "function_entry": "0xc2c3478",
    "source": "0xc2c3478",
    "source_witness": "0x0c2c3478",
-   "value": "0x0c2732d4u",
+   "value": "0x0c2732d5u",
    "witnesses": [
     {
      "address": "0x0c2732d4",
@@ -1852,7 +1852,7 @@
    "function_entry": "0xc3690f4",
    "source": "0xc3690f4",
    "source_witness": "0x0c3690f4",
-   "value": "0x0c36562au",
+   "value": "0x0c36562bu",
    "witnesses": [
     {
      "address": "0x0c36562a",
@@ -1867,7 +1867,7 @@
    "function_entry": "0xc369d9c",
    "source": "0xc369d9c",
    "source_witness": "0x0c369d9c",
-   "value": "0x0c3670d0u",
+   "value": "0x0c3670d1u",
    "witnesses": [
     {
      "address": "0x0c3670d0",
@@ -1883,11 +1883,11 @@
   },
   "RH_LB_STYLE_INIT": {
    "evidence": "o66-shared-adapter",
-   "value": "0x0c2dcfc4u"
+   "value": "0x0c2dcfc5u"
   },
   "RH_LB_STYLE_RESET": {
    "evidence": "o66-shared-adapter",
-   "value": "0x0c2dd058u"
+   "value": "0x0c2dd059u"
   },
   "RH_LB_STYLE_SET": {
    "evidence": "verified-literal",
@@ -1895,14 +1895,14 @@
   },
   "RH_LB_STYLE_SET_PROP": {
    "evidence": "o66-shared-adapter",
-   "value": "0x0c2dc858u"
+   "value": "0x0c2dc859u"
   },
   "RH_LB_VISIBLE_AREA": {
    "evidence": "callee-set 12/12",
    "function_entry": "0xc2b99a8",
    "source": "0xc2b99a8",
    "source_witness": "0x0c2b99a8",
-   "value": "0x0c26ab86u",
+   "value": "0x0c26ab87u",
    "witnesses": [
     {
      "address": "0x0c26ab86",

@@ -19,7 +19,7 @@ TARGETS = {
                  service_slot=0x20081420, registry_slot=0x20081418,
                  package_offset=0, icon_offset=8, root=b'/data/quickapp/app/',
                  flash_low=0x0c0a0000, flash_high=0x0c7cae00),
-    '1033': dict(service=0x2c68acd8, lookup=0x0c471ef8,
+    '1033': dict(service=0x2c68acd8, lookup=0x0c471ef9,
                  service_slot=0x20081750, registry_slot=0x20081748,
                  package_offset=0, icon_offset=8, root=b'/data/quickapp/app/',
                  flash_low=0x0c0a0000, flash_high=0x0c7cca70),
@@ -178,8 +178,8 @@ uint32_t rh_qa_lookup(uint32_t a,const char *p) { return finder(a,p); }
     def test_service_registry_guards_never_invoke_invalid_leaf(self):
         for version in TARGETS:
             for fault, expected in (('service-null', 0), ('service-wrong', -1),
-                    ('callback', -1), ('registry-null', 0), ('registry-invalid', -1),
-                    ('registry-count', -1), ('registry-unaligned', -1)):
+                    ('callback', -1), ('registry-null', 0), ('registry-invalid', -3),
+                    ('registry-count', -3), ('registry-unaligned', -3)):
                 with self.subTest(version=version, fault=fault):
                     self.machine(version)
                     if fault.startswith('service-'):
@@ -216,7 +216,7 @@ uint32_t rh_qa_lookup(uint32_t a,const char *p) { return finder(a,p); }
                     else:
                         self.word(node + 8, {'length-zero': 0, 'length-short': len(PACKAGE),
                                             'length-long': len(PACKAGE) + 2}[fault])
-                    self.assertEqual(self.call(), -1)
+                    self.assertEqual(self.call(), -3)
                     self.assertEqual(self.calls, [])
             self.machine(version)
             self.node()
@@ -230,12 +230,12 @@ uint32_t rh_qa_lookup(uint32_t a,const char *p) { return finder(a,p); }
                 with self.subTest(version=version, count=count):
                     self.machine(version)
                     self.word(self.map, count)
-                    self.assertEqual(self.call(), -1)
+                    self.assertEqual(self.call(), 0 if count == 0 else -3)
                     self.assertEqual(self.calls, [])
             self.machine(version)
             self.word(self.target['registry_slot'], 0x2015fffc)
             self.word(0x2015fffc, 16)
-            self.assertEqual(self.call(), -1)
+            self.assertEqual(self.call(), -3)
             self.assertEqual(self.calls, [])
 
     def test_borrowed_owner_field_rechecks(self):
@@ -248,7 +248,7 @@ uint32_t rh_qa_lookup(uint32_t a,const char *p) { return finder(a,p); }
                                'package': self.app + self.target['package_offset'],
                                'icon': self.app + self.target['icon_offset']}[field]
                     self.mutate = lambda: self.word(address, 0)
-                    self.assertEqual(self.call(), -1)
+                    self.assertEqual(self.call(), -4)
                     self.assertEqual(self.calls, [(self.target['lookup'], PACKAGE)])
 
     def test_1043_upper_user_heap_registry_records_and_strings(self):
@@ -257,7 +257,7 @@ uint32_t rh_qa_lookup(uint32_t a,const char *p) { return finder(a,p); }
                 with self.subTest(version=version, base=hex(base)):
                     self.machine(version, memory_base=base)
                     self.node()
-                    self.assertEqual(self.call(), 1 if version == '1043' else -1)
+                    self.assertEqual(self.call(), 1 if version == '1043' else -3)
         # Reject structures whose required extent crosses the exclusive limit.
         for field, pointer in (('map', 0x3dfbfffc),
                                ('node', 0x3dfbfff0), ('app', 0x3dfbfff8)):
@@ -272,7 +272,7 @@ uint32_t rh_qa_lookup(uint32_t a,const char *p) { return finder(a,p); }
                     self.word(self.bucket(), pointer)
                 else:
                     self.return_record = pointer
-                self.assertEqual(self.call(), -1)
+                self.assertEqual(self.call(), -3 if field != 'app' else -4)
 
     def test_string_pointer_regions_and_exact_flash_upper_bounds(self):
         for version in TARGETS:
@@ -288,10 +288,10 @@ uint32_t rh_qa_lookup(uint32_t a,const char *p) { return finder(a,p); }
                     self.machine(version)
                     self.data(high - 1, b'/')
                     self.word(self.app + self.target['icon_offset'], high - 1)
-                    self.assertEqual(self.call(), -1)
+                    self.assertEqual(self.call(), -4)
                     self.machine(version)
                     self.word(self.app + self.target['icon_offset'], high)
-                    self.assertEqual(self.call(), -1)
+                    self.assertEqual(self.call(), -4)
             low = TARGETS[version].get('flash_low', 0x0c0c0000)
             for pointer in (low, low + 0x20000000):
                 with self.subTest(version=version, low=hex(pointer)):
@@ -303,14 +303,14 @@ uint32_t rh_qa_lookup(uint32_t a,const char *p) { return finder(a,p); }
                 with self.subTest(version=version, pointer=hex(pointer)):
                     self.machine(version)
                     self.word(self.app + self.target['package_offset'], pointer)
-                    self.assertEqual(self.call(), -1)
+                    self.assertEqual(self.call(), -4)
 
     def test_absent_invalid_records_identity_and_lengths(self):
         for version in TARGETS:
-            for fault, expected in (('absent', 0), ('unaligned', -1), ('invalid', -1),
-                    ('pkg-null', -1), ('pkg-wrong', -1), ('pkg-long', -1),
-                    ('icon-null', 0), ('icon-invalid', -1), ('icon-long', -1),
-                    ('icon-boundary', -1)):
+            for fault, expected in (('absent', 0), ('unaligned', -4), ('invalid', -4),
+                    ('pkg-null', -4), ('pkg-wrong', -4), ('pkg-long', -4),
+                    ('icon-null', 0), ('icon-invalid', -4), ('icon-long', -4),
+                    ('icon-boundary', -4)):
                 with self.subTest(version=version, fault=fault):
                     self.machine(version)
                     if fault in ('absent', 'unaligned', 'invalid'):
@@ -369,7 +369,7 @@ uint32_t rh_qa_lookup(uint32_t a,const char *p) { return finder(a,p); }
                     # A path under the right root cannot excuse wrong identity.
                     self.word(self.app + self.target['package_offset'],
                               self.text(b'wrong opaque identity'))
-                    self.assertEqual(self.call(package), -1)
+                    self.assertEqual(self.call(package), -4)
 
     def test_canopus_module_icon_paths(self):
         pkg = b'com.canopus.module.corona'
