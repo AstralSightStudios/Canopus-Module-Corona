@@ -1590,10 +1590,6 @@
     }
    ]
   },
-  "RH_LB_DISPLAY_EVENT_LIST": {
-   "evidence": "o66-shared-adapter",
-   "value": "0x200a232cu"
-  },
   "RH_LB_DRAW_BUF_CREATE": {
    "evidence": "unique-body",
    "function_entry": "0xc2c2144",
@@ -1876,10 +1872,6 @@
      "size": 16
     }
    ]
-  },
-  "RH_LB_SPEC_CHILD_COUNT": {
-   "evidence": "o66-shared-adapter",
-   "value": "0x200a23f8u"
   },
   "RH_LB_STYLE_INIT": {
    "evidence": "o66-shared-adapter",

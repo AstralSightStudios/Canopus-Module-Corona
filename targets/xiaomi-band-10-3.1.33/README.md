@@ -110,6 +110,23 @@ the ROM comparison leaf) now executes against both exact AP images in
 reports a registry busy or replaced mid-flight (retry), while `-2104` keeps
 meaning a permanent argument/identity/path failure.
 
+### Background discovery in Mirage
+
+The LVGL display list begins at `0x200a232c` on 3.1.33. Its first word is
+784 and its head at `+4` matches the default display pointer. The previous
+background code read the 3.1.28 head slot `0x200a23f8`, which held the Thumb
+pointer `0x0c2665f1` in Mirage. Following its supposed next link produced
+`0xe62c6981`, outside display RAM. The old build reported reload success but
+found no watchface and produced no blur snapshot. Mirage did not reproduce
+a reset. A physical crash trace is still needed to confirm the reset cause.
+
+Both targets now derive the head from `RH_FW_FR_DISPLAY_LIST`. With launcher
+blur selected, three Manager reloads per target completed in Mirage. After
+returning to the watchface, both produced a 212 × 520 RGB565 snapshot with
+448-byte stride and displayed it behind the launcher. The 3.1.33 run started
+without an active configuration. The 3.1.28 run restored launcher and
+notification blur from disk. Only the launcher was checked visually.
+
 ## What is still open
 
 - Physical device: nothing has been run on hardware. The 3.1.28 emulator and

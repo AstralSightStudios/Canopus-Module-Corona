@@ -16,6 +16,10 @@ enum {
 };
 static uint8_t memory[0x2000], firmware[0x750000], driver[28];
 static unsigned drops, change;
+static uint32_t display_head;
+static unsigned screen_reads;
+enum { DISPLAY = RAM + 0x1800, SCREENS = RAM + 0x1c00 };
+void rh_o66_test_discover(void);
 static const struct rh_rule rules[] = {
     {"/resource/b.bin", RH_THEME_ROOT "test/b.bin"}
 };
@@ -32,6 +36,9 @@ static void put(uint32_t addr, uint32_t value) {
     for (unsigned i = 0; i < 4; i++) memory[addr - RAM + i] = (uint8_t)(value >> (8 * i));
 }
 uint32_t rh_o66_test_word(uintptr_t addr) {
+    if (addr == RH_FW_DISPLAY_SLOT - 16u) return 784u;
+    if (addr == RH_FW_DISPLAY_SLOT - 12u) return display_head;
+    if (addr == SCREENS) screen_reads++;
     if (addr == HEADER_SLOT) return change == 2 && drops ? IMAGE : HEADER;
     if (addr == IMAGE_SLOT) return IMAGE;
     uint32_t v = 0;
@@ -94,6 +101,26 @@ static void check_driver(void) {
     }
 }
 
+static void check_display_list(void) {
+    /* Model the live display list relative to the default display slot.
+     * In 3.1.33 the former 3.1.28 head slot holds a Thumb function pointer. */
+    display_head = DISPLAY;
+    put(DISPLAY + 684, SCREENS);
+    put(DISPLAY + 712, 1);
+    rh_o66_test_discover();
+    assert(screen_reads == 1);
+    put(DISPLAY + 784, DISPLAY);
+    rh_o66_test_discover();
+    put(DISPLAY + 784, 0);
+    put(DISPLAY + 684, 0xe62c6981u);
+    rh_o66_test_discover();
+    display_head = 0x0c2665f1u;
+    rh_o66_test_discover();
+    display_head = 0x0c2665f0u;
+    rh_o66_test_discover();
+    assert(screen_reads == 1);
+}
+
 static void setup(void) {
     memset(memory, 0, sizeof(memory));
     put(HEADER, RH_FW_HEADER_CACHE_CLASS);
@@ -122,6 +149,7 @@ int main(int argc, char **argv) {
     struct rh_mapping_view view = rh_rules_view(rules, 1);
     assert(rh_o66_guard());
     check_driver();
+    check_display_list();
     setup();
     /* Any single byte of a guarded entry must break the identity check. */
     const uint32_t guarded = RH_CN_INVALIDATE_BUF & ~1u;

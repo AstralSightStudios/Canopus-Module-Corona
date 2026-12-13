@@ -190,7 +190,7 @@ class Target1033(unittest.TestCase):
         # addresses, so they are expected to survive a firmware bump.
         stable = re.compile(
             r'^(?:RH_CALENDAR_|QA_APP_ROOT|QA_FLASH_|QA_(?:PACKAGE|ICON)_OFFSET|RH_FW_QA_|'
-            r'RH_FR_HAS_VECTOR_LABEL|RH_LB_(?:STYLE_SET|MEMORY_BARRIER|SPEC_CHILD_COUNT|'
+            r'RH_FR_HAS_VECTOR_LABEL|RH_LB_(?:STYLE_SET|MEMORY_BARRIER|'
             r'FR_DRAW_SLOT)|'
             r'RH_CN_RECEIPT_|RH_FW_(?:CACHE_LIST_|DISPLAY_EVENT_LIST|DISPLAY_NODE_SIZE|'
             r'IMAGE_[WH]_OFFSET|IMAGE_SOURCE_TYPE_OFFSET|SPEC_CHILD_COUNT_OFFSET|'

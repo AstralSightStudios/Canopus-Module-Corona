@@ -216,16 +216,22 @@ static void scan(void *p,unsigned depth,void (*found)(void *,unsigned)) {
     for(unsigned i=0;i<children(p) && budget;i++) scan(child(p,i),depth+1,found);
 }
 static void o66_bg_discover(void (*found)(void *,unsigned)) {
-    uint32_t d;unsigned count=0;
+    uint32_t d,prev=0;unsigned count=0;
     live_face=0;
-    if(*(volatile uint32_t *)(uintptr_t)RH_LB_DISPLAY_EVENT_LIST!=784u) return;
+    /* The LVGL list stores node size, head and tail in consecutive words.
+     * Derive the head from the same list as the font reload boundary. */
+    if(word(RH_FW_FR_DISPLAY_LIST)!=RH_FW_DISPLAY_NODE_SIZE) return;
     budget=4096;
-    for(d=*(volatile uint32_t *)(uintptr_t)RH_LB_SPEC_CHILD_COUNT;d && count++<4 && budget;
-        d=object_word((void *)(uintptr_t)d,788)) {
-        void *screens=ptr((void *)(uintptr_t)d,684);
-        unsigned n=object_word((void *)(uintptr_t)d,712);
-        if(!screens || n>64) continue;
-        for(unsigned i=0;i<n && budget;i++) scan(ptr(screens,i*4),0,found);
+    for(d=word(RH_FW_FR_DISPLAY_LIST+4u);d && count++<4 && budget;
+        prev=d,d=word(d+RH_FW_DISPLAY_NODE_SIZE+4u)) {
+        if((d&3u) || !ram(d,RH_FW_DISPLAY_NODE_SIZE+8u) ||
+           word(d+RH_FW_DISPLAY_NODE_SIZE)!=prev) return;
+        uint32_t screens=word(d+684u),n=word(d+712u);
+        if(!screens || n>64 || (screens&3u) || !ram(screens,n*4u)) continue;
+        for(unsigned i=0;i<n && budget;i++) {
+            uint32_t root=word(screens+i*4u);
+            if(!(root&3u) && ram(root,52u)) scan((void *)(uintptr_t)root,0,found);
+        }
     }
 }
 static void cover_scan(void *p,unsigned depth,unsigned *left,void (*visit)(void *)) {
@@ -547,6 +553,9 @@ static void discover(void *root, unsigned kind) {
     }
     o66_bg_covers(root, make_transparent);
 }
+#ifdef RH_O66_PLATFORM_TEST
+void rh_o66_test_discover(void) { o66_bg_discover(discover); }
+#endif
 static void detach(void) {
     unsigned i;
     for (i = 0; i < ROOTS; i++) if (surfaces[i].image) {
