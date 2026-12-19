@@ -1,0 +1,19 @@
+firmware_sha256 = "3e264bc267431ec71843cc7c2e4acd928b9280ea39ee1cd888636adcebabf82f"
+# AP version/build strings, LVGL 8 driver tables and callback identities.
+allowed_constants = [
+    "0x0c080810", "0x0c080850", "0x200bf330", "0x200bf338", "0x200d121c", "0x200d1224",
+    "0x0c24b2b1", "0x0c24b329", "0x0c24b36d", "0x0c24b3bd", "0x0c24b4a9", "0x0c24b4f9",
+    "0x0c36ac51", "0x0c36668d", "0x0c3693f5", "0x0c3688c9", "0x0c36943d", "0x0c3688e5",
+    # LVGL 8 LRU list and cache dispatch. Only invalidate(src) is called.
+    "0x200bf37c", "0x0c26f249", "0x0c267a99", "0x0c267c61",
+    # Read-only list header, head and used/capacity fields.
+    "0x200c0460", "0x200c0464", "0x200c046c",
+    # Stock launcher calendar routine, its identity check and snapshot slot.
+    "0x0c2a43c9", "0x0c2a43c8", "0x0c2a45f4", "0x200cb67c",
+    # Calendar's own localtime, label style/align, delete and redraw calls.
+    "0x0c0f12d5", "0x0c24303b", "0x0c24308b", "0x0c23afe3", "0x0c242785", "0x0c23b38b",
+    # LVGL v8 take/free pair, plus the default font identity (rejected).
+    "0x0c43b6f5", "0x0c43478b", "0x2c681730",
+    # LVGL v8 header word (5 | 96 << 10 | 96 << 21) for the calendar snapshot.
+    "0x0c018005",
+]

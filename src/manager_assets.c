@@ -7,15 +7,23 @@ struct asset_record {
     const char *name;
     uint32_t size;
 };
+#if defined(RH_TARGET_N67) && RH_TARGET_N67
+/* Only the launcher icon is needed on the semantic LVGL v8 UI. */
+#define ASSET_FIRST RH_MANAGER_ASSET_LOGO
+#include "generated/manager_assets_v8.inc"
+#else
+#define ASSET_FIRST RH_MANAGER_ASSET_STATUS_RUNNING
 #include "generated/manager_assets.inc"
+#endif
+#define ASSET_COUNT (sizeof(asset_records) / sizeof(asset_records[0]))
 
 static const struct canopus_context_v1 *asset_context;
 static char asset_root[CANOPUS_FS_PATH_MAX];
 static char asset_cache_dir[CANOPUS_FS_PATH_MAX];
 static char asset_cache_tmp[CANOPUS_FS_PATH_MAX];
-static char asset_source_paths[RH_MANAGER_ASSET_COUNT][CANOPUS_FS_PATH_MAX];
-static char asset_cache_paths[RH_MANAGER_ASSET_COUNT][CANOPUS_FS_PATH_MAX];
-static const char *asset_resolved_paths[RH_MANAGER_ASSET_COUNT];
+static char asset_source_paths[ASSET_COUNT][CANOPUS_FS_PATH_MAX];
+static char asset_cache_paths[ASSET_COUNT][CANOPUS_FS_PATH_MAX];
+static const char *asset_resolved_paths[ASSET_COUNT];
 static uint32_t verified_assets;
 static uint32_t synced_assets;
 static uint8_t asset_copy_buf[2][512];
@@ -141,7 +149,7 @@ static int copy_asset(const struct canopus_context_v1 *ctx, const char *src,
     return rc;
 }
 
-static int materialize_asset(enum rh_manager_asset id, const struct asset_record *asset) {
+static int materialize_asset(unsigned id, const struct asset_record *asset) {
     struct canopus_fs_stat st;
     int rc;
     int need_copy = 1;
@@ -202,7 +210,7 @@ int rh_manager_assets_install(const struct canopus_context_v1 *ctx) {
     if (rc) return rc;
     rc = join_path(asset_cache_tmp, asset_cache_dir, ".asset.tmp");
     if (rc) return rc;
-    for (i = 0; i < RH_MANAGER_ASSET_COUNT; i++) {
+    for (i = 0; i < ASSET_COUNT; i++) {
         rc = join_path(asset_source_paths[i], asset_root, asset_records[i].name);
         if (rc) return rc;
         rc = join_path(asset_cache_paths[i], asset_cache_dir, asset_records[i].name);
@@ -216,12 +224,13 @@ int rh_manager_assets_install(const struct canopus_context_v1 *ctx) {
 
 /* Verify an installed package resource by exact byte length and hand back a
  * real absolute path usable by LVGL and the launcher. */
-int rh_manager_asset_ensure(enum rh_manager_asset id, const char **out_path) {
+int rh_manager_asset_ensure(enum rh_manager_asset requested, const char **out_path) {
+    unsigned id = (unsigned)requested - ASSET_FIRST;
     const struct asset_record *asset;
     struct canopus_fs_stat stat;
     int rc;
     if (out_path) *out_path = 0;
-    if ((unsigned)id >= RH_MANAGER_ASSET_COUNT || !out_path)
+    if (id >= ASSET_COUNT || !out_path)
         return CANOPUS_SVC_ERR_ARGUMENT;
     if (!asset_context) return CANOPUS_SVC_ERR_STATE;
     asset = &asset_records[id];
@@ -247,7 +256,8 @@ int rh_manager_asset_ensure(enum rh_manager_asset id, const char **out_path) {
     return 0;
 }
 
-const char *rh_manager_asset_path(enum rh_manager_asset id) {
-    return (unsigned)id < RH_MANAGER_ASSET_COUNT && (verified_assets & (1u << id))
+const char *rh_manager_asset_path(enum rh_manager_asset requested) {
+    unsigned id = (unsigned)requested - ASSET_FIRST;
+    return id < ASSET_COUNT && (verified_assets & (1u << id))
         ? asset_resolved_paths[id] : 0;
 }

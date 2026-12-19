@@ -8,6 +8,7 @@ import tomllib
 
 TARGET = "xiaomi-band-11-4.100.139"
 TARGETS = {
+    "xiaomi-band-9-pro-3.1.190": "3e264bc267431ec71843cc7c2e4acd928b9280ea39ee1cd888636adcebabf82f",
     "redmi-watch-6-3.100.043": "a19b601477569765103eaf468b937bd8026b4d68ffa5c896bde222a79e475858",
     "xiaomi-band-10-3.1.28": "fb726472416e99ba11d1c20ce8f0d4f0831a6e9a673d63bb5918e2c3921d8845",
     "xiaomi-band-10-3.1.33": "f8d5e314c6297e43d24078c5dc1f3b7205612d9a49f8d29d2ec45a2f959b9df7",

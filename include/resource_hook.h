@@ -1,6 +1,9 @@
 #ifndef RESOURCE_HOOK_H
 #define RESOURCE_HOOK_H
 #include <stdint.h>
+#if defined(RH_TARGET_N67) && RH_TARGET_N67
+#include "n67_images.h"
+#endif
 #define RH_RULES 256
 #define RH_PATH 256
 /* Keep the legacy root available for one-time import. Native builds resolve

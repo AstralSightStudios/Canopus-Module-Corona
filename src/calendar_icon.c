@@ -4,10 +4,32 @@
 #include "resource_hook_target.h"
 
 static struct rh_calendar_config *active;
+static unsigned initialized, busy;
+#if !defined(RH_TARGET_N67) || !RH_TARGET_N67
 static struct rh_calendar_date generated;
-static unsigned initialized, busy, dirty = 1, ready;
+static unsigned dirty = 1, ready;
 #if !defined(RH_TARGET_1043) || !RH_TARGET_1043
 static unsigned bank;
+#endif
+#else
+/* This v8 port has two persistent font slots and a single 96 px surface.
+ * Reject incompatible layouts before publishing the candidate mapping. */
+static int n67_supported(const struct rh_calendar_config *c) {
+    if (!c || !c->custom) return 1;
+    if (c->pool_used > RH_CALENDAR_POOL_BYTES || c->items[0].type != RH_CALENDAR_NONE ||
+        (c->items[1].count && c->items[1].count != 31) || c->items[2].count != 7) return 0;
+    for (unsigned i = 1; i <= 2; ++i) {
+        const struct rh_calendar_item *item = &c->items[i];
+        if (item->type != RH_CALENDAR_TEXT || item->align != 9 ||
+            item->size != (i == 1 ? 32u : 16u) || item->color_native ||
+            item->x < -48 || item->x > 48 || item->y < -48 || item->y > 48) return 0;
+        for (unsigned j = 0; j < item->count; ++j) {
+            const char *text = rh_calendar_context(c, i, j);
+            if (!text || !*text) return 0;
+        }
+    }
+    return 1;
+}
 #endif
 
 void rh_calendar_discard(struct rh_calendar_config *c) { if (c) rh_platform_free(c); }
@@ -37,6 +59,9 @@ int rh_calendar_stage_from(const char *path, struct rh_calendar_config **out) {
     }
     rh_platform_close(fd);
     if (!rc && rh_calendar_parse(text, used, c)) rc = -2153;
+#if defined(RH_TARGET_N67) && RH_TARGET_N67
+    if (!rc && !n67_supported(c)) rc = -2157;
+#endif
     if (!rc && !RH_HAS_NATIVE_CALENDAR && c->custom) rc = -2157;
     rh_platform_free(text);
     if (rc) rh_calendar_discard(c); else *out = c;
@@ -49,10 +74,17 @@ int rh_calendar_exchange(struct rh_calendar_config *c, struct rh_calendar_config
     struct rh_calendar_config *old;
     uint32_t irq;
     if (!previous || (!RH_HAS_NATIVE_CALENDAR && c && c->custom)) return -2153;
+#if defined(RH_TARGET_N67) && RH_TARGET_N67
+    if (!n67_supported(c)) return -2157;
+#endif
     irq = rh_platform_lock();
     if (busy) { rh_platform_unlock(irq); return -2154; }
     old = active; active = c; initialized = c != 0;
-#if defined(RH_TARGET_1043) && RH_TARGET_1043
+#if defined(RH_TARGET_N67) && RH_TARGET_N67
+    /* Stock layout has no persistent allocation. An exchange with NULL also
+     * restores a previous stock config on failed Manager publication. */
+    if (c && !c->custom) active = 0;
+#elif defined(RH_TARGET_1043) && RH_TARGET_1043
     dirty = c && c->custom ? 1u : 0u;
     if (!c || !c->custom) ready = 0;
 #elif (defined(RH_TARGET_P65) && RH_TARGET_P65) || RH_TARGET_O66
@@ -64,6 +96,9 @@ int rh_calendar_exchange(struct rh_calendar_config *c, struct rh_calendar_config
     dirty = 1;
 #endif
     rh_platform_unlock(irq);
+#if defined(RH_TARGET_N67) && RH_TARGET_N67
+    if (c && !c->custom) rh_calendar_discard(c);
+#endif
     *previous = old;
     return 0;
 }
@@ -85,6 +120,24 @@ int rh_calendar_start(void) {
     if (rc) rh_calendar_discard(c);
     return rc;
 }
+#if defined(RH_TARGET_N67) && RH_TARGET_N67
+/* The v8 launcher uses a RAM image, no derived paths or v9 file banks. */
+static int generate(unsigned force) {
+    uint32_t irq = rh_platform_lock();
+    if (busy) { rh_platform_unlock(irq); return -2154; }
+    busy = 1;
+    rh_platform_unlock(irq);
+    int rc = rh_n67_render_calendar(active, force);
+    irq = rh_platform_lock();
+    busy = 0;
+    rh_platform_unlock(irq);
+    return rc;
+}
+int rh_calendar_refresh(void) { return generate(1); }
+int rh_calendar_poll(void) { return rh_calendar_pending() ? generate(0) : 0; }
+int rh_calendar_pending(void) { return active || rh_n67_calendar_owned(); }
+const char *rh_calendar_redirect(const char *path) { (void)path; return 0; }
+#else
 static int same_date(const struct rh_calendar_date *a, const struct rh_calendar_date *b) {
     return a->year == b->year && a->month == b->month &&
            a->day == b->day && a->weekday == b->weekday && a->locale == b->locale;
@@ -210,3 +263,4 @@ const char *rh_calendar_redirect(const char *path) {
     return out;
 #endif
 }
+#endif

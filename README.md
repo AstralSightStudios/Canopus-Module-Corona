@@ -4,7 +4,7 @@
 > 运行于 Canopus 模块框架之上，免修改系统只读分区即可实现对手环 UI 图片、图标及主题资源的无感重定向与实时热重载。
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-0.3.2-green.svg)](Canopus.toml)
+[![Version](https://img.shields.io/badge/Version-0.3.10-green.svg)](Canopus.toml)
 
 当前 Manager 已迁入 `corona` 模块，使用 Canopus ABI 2 原生页面与桌面入口；首批目标为
 Band 11 `4.100.155`、Band 10 Pro `3.101.043` 和 REDMI Watch 6 `3.100.043`。首页状态卡保留原视觉，其他控件使用系统组件。
@@ -81,11 +81,14 @@ GPU 故障恢复与帧时间仍未验证，详见
 
 ## 支持设备与固件
 
+**小米手环 9 Pro 国行 3.1.190** 使用独立的 LVGL 8 构建，支持普通文件与 `S:/system/image/` 归档图片。启动和重载时会按路径清理图片缓存。0.3.10 支持随底图切换的日期和星期文字，旧包沿用固件样式。重载后请重新打开应用列表。构建、图标转换和验收范围见 [N67 测试说明](targets/xiaomi-band-9-pro-3.1.190/README.md)。
+
 以下为 Hook 各精确适配的历史设备反馈；不代表新增原生 Manager 已在这些设备上实测。
 当前原生 Manager 构建目标为 Band 11 `.155` / `.179`、Band 10 `3.1.28` / `3.1.33`、Band 10 Pro `.043` 和 REDMI Watch 6 `.043`。Band 11 `.179`、Band 10 `3.1.28` / `3.1.33` 与 P65 尚待当前构建的实机与完整 Mirage 验收。
 
 | 设备型号 | 固件版本 | 验证状态 | 图片重定向 | 快应用图标 | 日历动态图标 | 字体热重载 |
 |---|---|---|:---:|:---:|:---:|:---:|
+| **Xiaomi Band 9 Pro (N67)** | `3.1.190` | 普通图标用户确认，主题文字待验机 | BIN / RLE | — | 主题日期和星期 | — |
 | **REDMI Watch 6 (P65)** | `3.100.043` | 静态与指令测试通过，NOT_PROBED | 静态 | 静态 | 静态 | 静态 |
 | **Xiaomi Band 11** | `4.100.179` | 静态适配，NOT_PROBED | 静态 | 静态 | 静态 | 静态 |
 | **Xiaomi Band 10** | `3.1.33` | 静态适配，NOT_PROBED | 静态 | 静态 | 静态 | 静态 |
@@ -143,11 +146,11 @@ GPU 故障恢复与帧时间仍未验证，详见
 
 ### 环境依赖
 
-- 相邻 `../Canopus-Private` 新版仓库（CMI2 / CPC2；先编译 `cargo build -p canopus-cli`）
+- 9 Pro 默认使用同级 `../Canopus`，其余目标默认使用 `../Canopus-Private`。先在对应 SDK 目录执行 `cargo build --locked -p canopus-cli`。
 - Clang / LLVM（支持 ARM target）、`ld.lld`、Python 3.11+
 
 框架模块 ID 为 `corona`，私有数据与主题迁至 `/data/canopus/m.corona/`。
-`Canopus.toml` 声明 `.155` / `.043` / `.179` 及 P65 四个原生 UI target；`scripts/build.sh` 默认构建 `.155`。
+`scripts/build.sh` 默认构建 `.155`。9 Pro 需要在构建时明确指定 `xiaomi-band-9-pro-3.1.190`，单独生成 LVGL 8 资源。
 编译包装器统一启用 `RH_NATIVE_MANAGER=1`，并注入精确固件宏；
 `scripts/canopus-ld.sh` 合并 ELF sections，满足 Band11 loader 的 section 数量限制。
 旧快应用 Manager 源码已删除，当前原生入口不依赖它；共享图片源独立保存在 `assets/manager/`。
@@ -172,6 +175,7 @@ sh scripts/build.sh xiaomi-band-10-pro-3.101.043
 sh scripts/build.sh xiaomi-band-11-4.100.179
 sh scripts/build.sh xiaomi-band-10-3.1.28
 sh scripts/build.sh xiaomi-band-10-3.1.33
+sh scripts/build.sh xiaomi-band-9-pro-3.1.190
 sh scripts/build.sh redmi-watch-6-3.100.043
 
 # 2. 生成原生模块交付（.canopus + CMI2，无需签名密钥）

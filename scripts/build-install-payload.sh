@@ -2,14 +2,15 @@
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 CANOPUS=${CANOPUS_ROOT:-"$ROOT/../Canopus-Private"}
-export CANOPUS_ROOT="$CANOPUS"
 TARGET_ID=${1:?usage: build-install-payload.sh target-id NEW-output-dir}
 OUT=${2:?usage: build-install-payload.sh target-id NEW-output-dir}
 [ "$#" -eq 2 ] || { printf 'Expected target-id and new output directory.\n' >&2; exit 1; }
 case "$TARGET_ID" in
+    xiaomi-band-9-pro-3.1.190) CANOPUS=${CANOPUS_ROOT:-"$ROOT/../Canopus"} ;;
     xiaomi-band-10-3.1.28|xiaomi-band-10-3.1.33|xiaomi-band-11-4.100.179|xiaomi-band-11-4.100.177|xiaomi-band-11-4.100.139|xiaomi-band-11-4.100.155|xiaomi-band-10-pro-3.101.043|redmi-watch-6-3.100.043) ;;
     *) printf 'Unsupported target: %s\n' "$TARGET_ID" >&2; exit 1 ;;
 esac
+export CANOPUS_ROOT="$CANOPUS"
 [ ! -e "$OUT" ] && [ ! -L "$OUT" ] || { printf 'Output already exists; use a new directory: %s\n' "$OUT" >&2; exit 1; }
 if [ -z "${CANOPUS_CLI:-}" ] && [ ! -x "$CANOPUS/target/debug/canopus" ] && \
    [ -x "$ROOT/build/canopus-cli/debug/canopus" ]; then
@@ -35,7 +36,6 @@ trap 'rm -rf -- "$STAGE"' EXIT HUP INT TERM
 python3 - "$ROOT" "$STAGE" "$TARGET_ID" <<'PY'
 from pathlib import Path
 import os
-import re
 import runpy
 import shutil
 import subprocess
@@ -45,27 +45,23 @@ import tempfile
 import tomllib
 root, stage = map(Path, sys.argv[1:3])
 target = sys.argv[3]
-manifest_text = (root / 'Canopus.toml').read_text()
-manifest = tomllib.loads(manifest_text)
+options = runpy.run_path(str(root / 'scripts/build_options.py'))
+selected = options['selected_manifest'](root, [target])
+manifest = tomllib.loads(selected)
 module = manifest['module']
 cli = os.environ['CANOPUS_CLI']
 with tempfile.TemporaryDirectory(prefix='canopus-project-', dir=stage) as temporary:
     project = Path(temporary)
-    selected, count = re.subn(r'(?ms)^\[targets\][^\n]*\n.*?(?=^\[|\Z)',
-        '[targets]\ninclude = ["' + target + '"]\n', manifest_text)
-    if count != 1:
-        raise ValueError('expected one [targets] table in Canopus.toml')
     (project / 'Canopus.toml').write_text(selected)
-    runpy.run_path(str(root / 'scripts/build_options.py'))['stage_resources'](
-        root, project, manifest, [target])
+    options['stage_resources'](root, project, manifest, [target])
     artifact = project / 'build' / target / (module['id'] + '.elf')
     artifact.parent.mkdir(parents=True)
     shutil.copyfile(root / 'build' / target / artifact.name, artifact)
-    if target in ('xiaomi-band-10-3.1.28', 'xiaomi-band-10-3.1.33'):
+    if target in options['SCOPED_TARGETS']:
         # Only `canopus build` reads scoped manifest constants. Bind the staged
         # artifact to the verified copy produced by this invocation of build.sh.
         if artifact.read_bytes() != (root / 'build/resource-hook.elf').read_bytes():
-            raise ValueError('Band 10 artifact changed after build verification')
+            raise ValueError(f'{target} artifact changed after build verification')
     else:
         subprocess.run([cli, 'verify', str(artifact), '--target', target,
                         '--targets-dir', str(Path(os.environ['CANOPUS_ROOT']) / 'targets')], check=True)
@@ -82,10 +78,14 @@ with tempfile.TemporaryDirectory(prefix='canopus-project-', dir=stage) as tempor
         raise ValueError('package artifact differs from the verified ELF')
 PY
 python3 "$ROOT/scripts/verify-payload.py" "$STAGE" --target "$TARGET_ID"
-cp "$ROOT/examples/mappings.tsv" "$STAGE/mappings.tsv.example"
-cp "$ROOT/docs/INSTALL.md" "$STAGE/INSTALL.md"
-cp "$ROOT/docs/STARTUP_DIAGNOSTICS.md" "$STAGE/STARTUP_DIAGNOSTICS.md"
-cp "$ROOT/docs/FONT_RELOAD.md" "$STAGE/FONT_RELOAD.md"
+if [ "$TARGET_ID" = xiaomi-band-9-pro-3.1.190 ]; then
+    cp "$ROOT/targets/$TARGET_ID/README.md" "$STAGE/INSTALL.md"
+else
+    cp "$ROOT/examples/mappings.tsv" "$STAGE/mappings.tsv.example"
+    cp "$ROOT/docs/INSTALL.md" "$STAGE/INSTALL.md"
+    cp "$ROOT/docs/STARTUP_DIAGNOSTICS.md" "$STAGE/STARTUP_DIAGNOSTICS.md"
+    cp "$ROOT/docs/FONT_RELOAD.md" "$STAGE/FONT_RELOAD.md"
+fi
 mkdir "$STAGE/evidence"
 for evidence in "$ROOT/targets/$TARGET_ID"/*; do
     case "$evidence" in

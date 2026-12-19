@@ -4,6 +4,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "corona_runtime.h"
 #include "manager_data.h"
+#include "manager_config_store.h"
 #include "manager_state.h"
 #include <assert.h>
 #include <dirent.h>
@@ -115,7 +116,7 @@ static void control(uint8_t op,uint16_t seq,uint32_t token,uint32_t arg,const vo
 }
 int main(int argc,char **argv) {
     uint8_t *data,open_payload[40]={0},version[2]={1,0},revision[4]={0};uint32_t size,token;FILE *f;
-    assert(argc==5);sandbox=argv[1];services.group_version[CANOPUS_SVC_TIME]=2;
+    assert(argc==5||argc==6);sandbox=argv[1];services.group_version[CANOPUS_SVC_TIME]=2;
     services.group_version[CANOPUS_SVC_FS]=!strcmp(argv[4],"legacy") ? 1:2;
     fail_rmdir=!strcmp(argv[4],"rmdir-failure");
     f=fopen(argv[2],"rb");assert(f);assert(!fseek(f,0,SEEK_END));size=(uint32_t)ftell(f);rewind(f);data=malloc(size);assert(data&&fread(data,1,size,f)==size);fclose(f);
@@ -125,7 +126,17 @@ int main(int argc,char **argv) {
     assert(!rh_connect_runtime_start(&ctx));assert(!rh_connect_runtime_start(&ctx));assert(background>=1);
     control(1,1,0,0,version,2);assert(response_bytes==32&&!response[1]);
     control(2,2,0,size,open_payload,40);assert(!response[1]);token=get32(response+4);assert(token);
-    for(uint32_t offset=0;offset<size;){uint32_t n=size-offset;if(n>468)n=468;request(3,0,token,offset,data+offset,n);offset+=n;tick();}
+    /* The test FS short-writes at 97 bytes. Wait for the receiver to finish
+     * each batch before sending another one, including multi-frame packs. */
+    for(uint32_t offset=0;offset<size;) {
+        for(unsigned frame=0;frame<4&&offset<size;frame++) {
+            uint32_t n=size-offset;if(n>468)n=468;
+            request(3,0,token,offset,data+offset,n);offset+=n;
+        }
+        for(unsigned i=0;i<1000&&state.written_offset<offset;i++)tick();
+        assert(!state.detail&&state.written_offset==offset);
+        tick();
+    }
     /* Idle receive ticks extract the upload before FINISH is even sent. */
     for(unsigned i=0;i<20;i++)tick();
     assert(streamed_manifest()==!!strcmp(argv[4],"fallback"));
@@ -183,7 +194,23 @@ int main(int argc,char **argv) {
         fail_rmdir=0;
     } else assert(!fs_exists(&ctx,"staging/abandoned"));
     control(7,5,0,0,revision,4);assert(!response[1]&&response_bytes>=38&&get32(response+16)==1);
-    struct rh_manager_metadata metadata;assert(!rh_manager_data_metadata(catalog,"integration",&metadata)&&metadata.available);
+    const char *theme=argc==6 ? argv[5]:"integration";
+    struct rh_manager_metadata metadata;assert(!rh_manager_data_metadata(catalog,theme,&metadata)&&metadata.available);
+    if(argc==6) {
+        uint32_t count;
+        assert(rh_manager_data_system_index(catalog)==1);
+        assert(!rh_manager_data_mix_count(catalog,&count) && count);
+        for(uint32_t i=0;i<count;i++) {
+            struct rh_manager_mix_item item;
+            assert(!rh_manager_data_mix_get(catalog,i,&item) && !item.feature);
+            assert(strstr(item.key,"/system/image/launcher/")==item.key);
+        }
+        assert(!rh_manager_data_prepare_apply(catalog,"active/901"));
+        assert(!rh_manager_config_bind(&ctx));
+        assert(!rh_manager_config_commit("active/901"));
+        assert(!rh_manager_data_complete_apply(catalog,1));
+        printf("Manager prepared %u image choices from %s.\n",count,theme);
+    }
     rh_connect_runtime_stop();assert(!timer_callback&&!receive_callback);rh_manager_data_destroy(catalog);catalog=0;
     assert(!rh_connect_runtime_start(&ctx));open_payload[32]=2;
     control(7,6,0,0,revision,4);assert(!response[1]&&get32(response+16)==1);
