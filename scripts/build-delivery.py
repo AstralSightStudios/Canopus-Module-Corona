@@ -148,10 +148,17 @@ def main():
             manifest_path = project / 'Canopus.toml'
             manifest_path.write_text(selected)
             OPTIONS['stage_resources'](ROOT, project, module_manifest, targets)
+            if (ROOT / 'i18n').is_dir():
+                shutil.copytree(ROOT / 'i18n', project / 'i18n')
+                (project / 'build/i18n').mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(ROOT / 'build/i18n/i18n.bin', project / 'build/i18n/i18n.bin')
             for target in targets:
                 artifact = project / 'build' / target / f'{project_id}.elf'
                 artifact.parent.mkdir(parents=True)
                 shutil.copyfile(stage / 'payload' / target / 'resource-hook.elf', artifact)
+                stamp = ROOT / 'build' / target / f'{project_id}.i18n'
+                if stamp.is_file():
+                    shutil.copyfile(stamp, artifact.with_suffix('.i18n'))
             run('Native Canopus package', [cli, 'package', '--manifest', str(manifest_path),
                                           '--output', str(stage / package_name)])
             run('Native package structure and hashes',
@@ -160,6 +167,8 @@ def main():
         source.mkdir()
         for name in ('src', 'include', 'scripts', 'tests', 'tools', 'docs', 'examples', 'targets'):
             shutil.copytree(ROOT / name, source / name, ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
+        if (ROOT / 'i18n').is_dir():
+            shutil.copytree(ROOT / 'i18n', source / 'i18n')
         # The native Manager asset generator needs these original PNG inputs.
         shutil.copytree(ROOT / 'assets/manager', source / 'assets/manager')
         for name in ('Canopus.toml', 'README.md', '.gitignore', 'LICENSE'):
