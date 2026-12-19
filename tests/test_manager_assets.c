@@ -16,6 +16,13 @@
 #include <unistd.h>
 
 enum fault_kind { NO_FAULT, MISSING, SHORT, ISDIR, CACHED, INVALID };
+#if defined(RH_TARGET_N67) && RH_TARGET_N67
+#define FIRST_ASSET RH_MANAGER_ASSET_LOGO
+#define FIRST_NAME "logo.bin"
+#else
+#define FIRST_ASSET RH_MANAGER_ASSET_STATUS_RUNNING
+#define FIRST_NAME "status-running.bin"
+#endif
 static const char *data_root;
 static const char *bundled_root;
 static int materialize_write_opens;
@@ -117,6 +124,7 @@ static void assert_same_bytes(const char *a, const char *b) {
 static void test_bundled_redirect_materialization(const char *src_dir) {
     char missing_data_root[512], src_logo[512], expected_cached[512];
     const char *resolved;
+    const int writes = FIRST_ASSET == RH_MANAGER_ASSET_LOGO ? 1 : 2;
     struct stat st;
     const struct canopus_fs_obj full_fs = {
         .open = file_open, .read = file_read, .write = file_write, .close = file_close,
@@ -134,29 +142,29 @@ static void test_bundled_redirect_materialization(const char *src_dir) {
     /* m.corona does not exist yet; bundled resources live only in src_dir. */
     assert(stat(missing_data_root, &st) != 0);
     assert(rh_manager_assets_install(&ctx1) == 0);
-    assert(rh_manager_asset_ensure(RH_MANAGER_ASSET_STATUS_RUNNING, &resolved) == 0);
-    snprintf(expected_cached, sizeof(expected_cached), "%s/assets/status-running.bin", missing_data_root);
+    assert(rh_manager_asset_ensure(FIRST_ASSET, &resolved) == 0);
+    snprintf(expected_cached, sizeof(expected_cached), "%s/assets/" FIRST_NAME, missing_data_root);
     assert(strcmp(resolved, expected_cached) == 0);
     assert(stat(resolved, &st) == 0 && S_ISREG(st.st_mode));
-    snprintf(src_logo, sizeof(src_logo), "%s/status-running.bin", src_dir);
+    snprintf(src_logo, sizeof(src_logo), "%s/" FIRST_NAME, src_dir);
     assert_same_bytes(src_logo, resolved);
     assert(materialize_write_opens == 1);
 
     /* Re-installing for the same context reuses the materialized file without rewriting. */
     assert(rh_manager_assets_install(&ctx1) == 0);
-    assert(rh_manager_asset_ensure(RH_MANAGER_ASSET_STATUS_RUNNING, &resolved) == 0);
+    assert(rh_manager_asset_ensure(FIRST_ASSET, &resolved) == 0);
     assert(materialize_write_opens == 1);
 
     /* Materialize logo, then flip one byte in bundled logo (same size) and reload. */
     assert(rh_manager_asset_ensure(RH_MANAGER_ASSET_LOGO, &resolved) == 0);
-    assert(materialize_write_opens == 2);
+    assert(materialize_write_opens == writes);
     snprintf(src_logo, sizeof(src_logo), "%s/logo.bin", src_dir);
     assert_same_bytes(src_logo, resolved);
 
     /* Reload with unchanged bytes does not rewrite. */
     assert(rh_manager_assets_install(&ctx2) == 0);
     assert(rh_manager_asset_ensure(RH_MANAGER_ASSET_LOGO, &resolved) == 0);
-    assert(materialize_write_opens == 2);
+    assert(materialize_write_opens == writes);
 
     /* Flip one byte in the bundled resource without changing file size. */
     {
@@ -171,7 +179,7 @@ static void test_bundled_redirect_materialization(const char *src_dir) {
     }
     assert(rh_manager_assets_install(&ctx1) == 0);
     assert(rh_manager_asset_ensure(RH_MANAGER_ASSET_LOGO, &resolved) == 0);
-    assert(materialize_write_opens == 3);
+    assert(materialize_write_opens == writes + 1);
     assert_same_bytes(src_logo, resolved);
 
     bundled_root = NULL;
@@ -208,6 +216,10 @@ int main(int argc, char **argv) {
     assert(rh_manager_assets_install(&ctx) == 0);
 
     if (fault == INVALID) {
+        for (i = 0; i < FIRST_ASSET; i++) {
+            assert(rh_manager_asset_ensure((enum rh_manager_asset)i, &resolved) == CANOPUS_SVC_ERR_ARGUMENT);
+            assert(resolved == NULL && rh_manager_asset_path((enum rh_manager_asset)i) == NULL);
+        }
         resolved = (const char *)1;
         assert(rh_manager_asset_ensure(RH_MANAGER_ASSET_COUNT, &resolved) == CANOPUS_SVC_ERR_ARGUMENT);
         assert(resolved == NULL);
@@ -217,10 +229,10 @@ int main(int argc, char **argv) {
     }
 
     /* Mutate one resolved resource according to the fault. */
-    fault_path(path, fault == MISSING ? "status-running.bin" : "logo.bin");
+    fault_path(path, fault == MISSING ? FIRST_NAME : "logo.bin");
     if (fault == MISSING) {
         assert(unlink(path) == 0);
-        target = RH_MANAGER_ASSET_STATUS_RUNNING;
+        target = FIRST_ASSET;
     } else if (fault == SHORT) {
         assert(stat(path, &st) == 0 && st.st_size > 0);
         FILE *f = fopen(path, "wb");
@@ -233,7 +245,7 @@ int main(int argc, char **argv) {
         target = RH_MANAGER_ASSET_LOGO;
     }
 
-    for (i = 0; i < RH_MANAGER_ASSET_COUNT; i++) {
+    for (i = FIRST_ASSET; i < RH_MANAGER_ASSET_COUNT; i++) {
         resolved = (const char *)1;
         rc = rh_manager_asset_ensure((enum rh_manager_asset)i, &resolved);
         if ((int)i == target && fault != NO_FAULT && fault != CACHED) {
@@ -247,7 +259,7 @@ int main(int argc, char **argv) {
 
     /* A second pass must return the latched paths; an unfaulted resolver is
      * stable, while a faulted resource is re-checked and fails the same way. */
-    for (i = 0; i < RH_MANAGER_ASSET_COUNT; i++) {
+    for (i = FIRST_ASSET; i < RH_MANAGER_ASSET_COUNT; i++) {
         resolved = (const char *)1;
         rc = rh_manager_asset_ensure((enum rh_manager_asset)i, &resolved);
         if ((int)i == target && fault != NO_FAULT && fault != CACHED) {

@@ -23,6 +23,9 @@ static int next_row(const char *text, uint32_t size, uint32_t *position,
         split = start;
         while (split < end && text[split] != '\t') split++;
         if (split == end || split == start || split+1u == end) return -3;
+#if defined(RH_TARGET_N67) && RH_TARGET_N67
+        if (rh_n67_drive(text+start, split-start)) start += 2u;
+#endif
         a = split-start; b = end-split-1u;
         if (a >= RH_PATH || b >= RH_PATH) return -4;
         is_system = b == sizeof(system)-1u &&

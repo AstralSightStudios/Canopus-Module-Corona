@@ -59,6 +59,11 @@ struct rh_manager_data {
 };
 static const char *const feature_ids[] = {"launcher", "controlCenter", "notifications", "widgets", "calendar"};
 static const char *const feature_labels[] = {"启动器背景", "控制中心背景", "通知中心背景", "快捷组件背景", "日历样式"};
+#if defined(RH_TARGET_N67) && RH_TARGET_N67
+static const uint32_t mix_features = 0;
+#else
+static const uint32_t mix_features = 5;
+#endif
 static const char *const background_keys[] = {"launcher", "control_center", "notifications", "widgets"};
 static uint32_t slen(const char *s) { uint32_t n=0; if(s) while(s[n]) n++; return n; }
 static int scmp(const char *a,const char *b) { while(*a && *a==*b) { a++; b++; } return (unsigned char)*a-(unsigned char)*b; }
@@ -495,10 +500,21 @@ static int add_mapping(struct rh_manager_data *d,struct pack *p,struct json v,in
         struct text t={0,0,0}; if(decoded(source,package,sizeof(package),0)) return -22;
         rc=append(d,&t,"@quickapp-icon/"); if(!rc) rc=append(d,&t,package); if(rc) { release(d,t.p); return rc; } m.source=t.p;
     } else { rc=json_text(d,source,&m.source,255); if(rc) return rc; }
+#if defined(RH_TARGET_N67) && RH_TARGET_N67
+    if(rh_n67_drive(m.source,slen(m.source))) {
+        uint32_t i=0;
+        do { m.source[i]=m.source[i+2u]; } while(m.source[i++]);
+    }
+#endif
     rc=json_text(d,field(v,"destination"),&m.destination,255);
     if(!rc && (!source_valid(m.source) || !destination_valid(d,p->meta.id,m.destination))) rc=-22;
     if(!rc && prefix(m.source,"@quickapp-icon/") && !is_bin(m.destination)) rc=-22;
     if(!rc && !prefix(m.source,"@quickapp-icon/") && directory_source(m.source)!=(m.destination[slen(m.destination)-1u]=='/')) rc=-22;
+#if defined(RH_TARGET_N67) && RH_TARGET_N67
+    if(!rc && !rh_n67_image_key(m.source,slen(m.source))) {
+        release(d,m.source); release(d,m.destination); return 0;
+    }
+#endif
     if(!rc) { uint32_t i; for(i=0;i<p->count;i++) if(equal(p->maps[i].source,m.source)) { rc=-22; break; } }
     if(!rc) rc=grow(d,(void **)&p->maps,p->count,p->count+1u,sizeof(*p->maps));
     if(rc) { release(d,m.source); release(d,m.destination); return rc; }
@@ -859,6 +875,9 @@ static int register_file(struct rh_manager_data *d,const struct pack *pack,uint3
             if(path_join(source,m->source,relative_path+slen(m->destination))) continue;
         } else { if(!equal(relative_path,m->destination)) continue; put(source,sizeof(source),m->source); }
         if(!source_valid(source)||directory_source(source)) return -22;
+#if defined(RH_TARGET_N67) && RH_TARGET_N67
+        if(!rh_n67_image_key(source,slen(source))) continue;
+#endif
         for(k=0;k<pack->count;k++) {
             const char *other=pack->maps[k].source;
             if(k!=i && slen(other)>slen(m->source) && (directory_source(other) ? prefix(source,other):equal(source,other))) break;
@@ -974,11 +993,20 @@ static int resolve_choice(struct rh_manager_data *d,const char *key,char choice[
     rc=theme_available(d,key,s); if(rc<0) return rc; return put(choice,65,rc ? s:RH_MANAGER_DEFAULT);
 }
 int rh_manager_data_mix_count(struct rh_manager_data *d,uint32_t *out) {
-    int rc; if(!d||!out) return -22; rc=ensure_catalog(d); if(rc) return rc; if(d->path_count>UINT32_MAX-5u) return -12; *out=d->path_count+5u; return 0;
+    int rc; if(!d||!out) return -22; rc=ensure_catalog(d); if(rc) return rc; if(d->path_count>UINT32_MAX-mix_features) return -12; *out=d->path_count+mix_features; return 0;
 }
 static int mix_key(struct rh_manager_data *d,uint32_t index,char key[256],char label[256]) {
-    if(index<5u) { if(path_join(key,"feature:",feature_ids[index])) return -22; return put(label,256,feature_labels[index]); }
-    index-=5u; if(index>=d->path_count) return -22; put(key,256,d->paths[index].source); return put(label,256,d->paths[index].source);
+    if(index<mix_features) { if(path_join(key,"feature:",feature_ids[index])) return -22; return put(label,256,feature_labels[index]); }
+    index-=mix_features; if(index>=d->path_count) return -22;
+    const char *name=d->paths[index].source;
+    put(key,256,name);
+#if defined(RH_TARGET_N67) && RH_TARGET_N67
+    /* Put the distinguishing part first on the narrow semantic list. */
+    static const char launcher[]="/system/image/launcher/";
+    if(equal(name,RH_N67_CALENDAR_PATH)) return put(label,256,"动态日历");
+    if(prefix(name,launcher)) name+=sizeof(launcher)-1u;
+#endif
+    return put(label,256,name);
 }
 int rh_manager_data_mix_get(struct rh_manager_data *d,uint32_t index,struct rh_manager_mix_item *out) {
     uint32_t count,i,at=0,partition; char key[256],label[256],choice[65]; int rc;
@@ -987,7 +1015,7 @@ int rh_manager_data_mix_get(struct rh_manager_data *d,uint32_t index,struct rh_m
         rc=mix_key(d,i,key,label); if(rc) return rc; rc=resolve_choice(d,key,choice); if(rc) return rc;
         if((equal(choice,RH_MANAGER_DEFAULT) ? 1u:0u)!=partition) continue;
         if(at++!=index) continue;
-        zero(out,sizeof(*out)); put(out->key,sizeof(out->key),key); put(out->label,sizeof(out->label),label); put(out->choice,sizeof(out->choice),choice); out->feature=(uint8_t)(i<5u);
+        zero(out,sizeof(*out)); put(out->key,sizeof(out->key),key); put(out->label,sizeof(out->label),label); put(out->choice,sizeof(out->choice),choice); out->feature=(uint8_t)(i<mix_features);
         if(equal(choice,RH_MANAGER_DEFAULT)) put(out->choice_name,sizeof(out->choice_name),"默认");
         else if(equal(choice,RH_MANAGER_SYSTEM)) put(out->choice_name,sizeof(out->choice_name),"系统");
         else if(equal(choice,RH_MANAGER_BLUR)) put(out->choice_name,sizeof(out->choice_name),"模糊");
@@ -996,7 +1024,7 @@ int rh_manager_data_mix_get(struct rh_manager_data *d,uint32_t index,struct rh_m
     }
     return -22;
 }
-static int key_valid(struct rh_manager_data *d,const char *key) { return feature_index(key)>=0 || path_index(d,key)>=0; }
+static int key_valid(struct rh_manager_data *d,const char *key) { return (mix_features && feature_index(key)>=0) || path_index(d,key)>=0; }
 int rh_manager_data_option_count(struct rh_manager_data *d,const char *key,uint32_t *out) {
     uint32_t i,n; int feature,rc; if(!d||!key||!out) return -22; rc=ensure_catalog(d); if(rc) return rc; if(!key_valid(d,key)) return -22;
     feature=feature_index(key); n=feature>=0 && feature<4 ? 3u:2u;
@@ -1268,6 +1296,20 @@ static int generate_mappings(struct rh_manager_data *d,struct compiled_mapping *
 }
 static int feature_winner(struct rh_manager_data *d,uint32_t feature,char id[65]) {
     char key[64],choice[65]; int rc;
+#if defined(RH_TARGET_N67) && RH_TARGET_N67
+    /* The label style and its cut-out are one launcher choice. Use exactly
+     * the same winner as the mapping, including directory and @system rules. */
+    if(feature==4) {
+        int path=path_index(d,RH_N67_CALENDAR_PATH);
+        uint32_t theme;
+        const char *destination;
+        id[0]=0;
+        if(path<0) return 0;
+        rc=candidate_registration(d,&d->paths[path],&theme,&destination);
+        return rc>0 ? put(id,65,d->ids[theme]):rc;
+    }
+#endif
+    if(feature>=mix_features) { id[0]=0; return 0; }
     if(path_join(key,"feature:",feature_ids[feature])) return -22;
     rc=resolve_choice(d,key,choice); if(rc) return rc; id[0]=0;
     if(equal(choice,RH_MANAGER_SYSTEM)||equal(choice,RH_MANAGER_BLUR)) return put(id,65,choice);
@@ -1294,7 +1336,11 @@ static int generate_features(struct rh_manager_data *d,struct text *backgrounds,
     if(rc) return rc;
     rc=feature_winner(d,4,id); if(rc) return rc;
     if(!id[0]||equal(id,RH_MANAGER_SYSTEM)) return calendar_text(d,0,calendar,1);
-    { struct pack p; rc=load_pack(d,id,&p); if(!rc) { rc=calendar_text(d,&p,calendar,1); free_pack(d,&p); } }
+    struct pack *p=alloc(d,sizeof(*p));
+    if(!p) return -12;
+    rc=load_pack(d,id,p);
+    if(!rc) { rc=calendar_text(d,p,calendar,1); free_pack(d,p); }
+    release(d,p);
     return rc;
 }
 static int reconcile_choices(struct rh_manager_data *d) {

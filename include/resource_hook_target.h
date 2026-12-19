@@ -9,7 +9,8 @@
  * targets/xiaomi-band-11-4.100.139/ui-reload-audit.md,
  * targets/xiaomi-band-11-4.100.155/ui-reload-audit.md, and
  * targets/xiaomi-band-10-pro-3.101.043/ui-reload-audit.md. */
-#if ((defined(RH_TARGET_179) && RH_TARGET_179) + \
+#if ((defined(RH_TARGET_N67) && RH_TARGET_N67) + \
+     (defined(RH_TARGET_179) && RH_TARGET_179) + \
      (defined(RH_TARGET_177) && RH_TARGET_177) + \
      (defined(RH_TARGET_155) && RH_TARGET_155) + \
      (defined(RH_TARGET_P65) && RH_TARGET_P65) + \
@@ -25,6 +26,14 @@
 #else
 #define RH_TARGET_O66 0
 #endif
+#if defined(RH_TARGET_N67) && RH_TARGET_N67
+#include "resource_hook_target_n67.h"
+#define RH_HAS_FONT_RELOAD 0
+#define RH_HAS_NATIVE_CALENDAR 1
+#define RH_HAS_QUICKAPP_ICONS 0
+#define RH_Q66_BACKGROUND 0
+#define RH_Q66_CALENDAR 0
+#else
 #if defined(RH_TARGET_P65) && RH_TARGET_P65
 #include "resource_hook_target_p65.h"
 #include "resource_hook_p65_features.h"
@@ -274,4 +283,5 @@
 #define RH_Q66_BACKGROUND 0
 #define RH_Q66_CALENDAR 0
 #endif
+#endif /* N67 versus LVGL 9 */
 #endif

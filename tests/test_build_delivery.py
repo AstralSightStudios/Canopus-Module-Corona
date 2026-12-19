@@ -24,6 +24,9 @@ BAND179 = 'xiaomi-band-11-4.100.179'
 P67 = 'xiaomi-band-10-pro-3.101.043'
 P65 = 'redmi-watch-6-3.100.043'
 BAND1028 = 'xiaomi-band-10-3.1.28'
+N67 = 'xiaomi-band-9-pro-3.1.190'
+N67_LOGO = 'build/manager-resources-v8/logo.bin'
+N67_AP = '3e264bc267431ec71843cc7c2e4acd928b9280ea39ee1cd888636adcebabf82f'
 # Package name tracks the module manifest so a version bump never desyncs this test.
 PACKAGE = 'corona-%s.canopus' % tomllib.loads((ROOT / 'Canopus.toml').read_text())['module']['version']
 
@@ -40,20 +43,21 @@ class CanonicalDelivery(unittest.TestCase):
         for name in ('src', 'include', 'scripts', 'tests', 'tools', 'docs', 'examples', 'targets'):
             (self.root / name).mkdir()
         (self.root / 'Canopus.toml').write_text((ROOT / 'Canopus.toml').read_text())
-        for name in ('README.md', '.gitignore', 'docs/INSTALL.md', 'docs/FONT_RELOAD.md'):
+        for name in ('README.md', '.gitignore', 'LICENSE', 'docs/INSTALL.md', 'docs/FONT_RELOAD.md'):
             (self.root / name).write_text('orchestration fixture\n')
         self.png_input = self.root / 'assets/manager/images/status-running.png'
         self.png_input.parent.mkdir(parents=True)
         self.png_input.write_bytes(b'opaque PNG source fixture')
         manifest = tomllib.loads((self.root / 'Canopus.toml').read_text())
-        for relative in manifest['resources']['files']:
+        for relative in [*manifest['resources']['files'], N67_LOGO]:
             resource = self.root / relative
             resource.parent.mkdir(parents=True, exist_ok=True)
-            resource.write_bytes(b'LVGL fixture: ' + resource.name.encode())
-        for target in (BAND139, BAND155, BAND177, BAND179, P67, P65, BAND1028):
+            resource.write_bytes(b'LVGL fixture: ' + relative.encode())
+        for target in (BAND139, BAND155, BAND177, BAND179, P67, P65, BAND1028, N67):
             directory = self.root / 'targets' / target
             directory.mkdir()
             (directory / 'evidence.md').write_text('not device evidence\n')
+        (self.root / 'targets' / N67 / 'README.md').write_text('N67 only\n')
         self.output = self.root / 'delivery'
         self.commands = []
         self.packaged_targets = []
@@ -89,6 +93,7 @@ class CanonicalDelivery(unittest.TestCase):
             self.assertEqual(manifest['module']['version_code'],
                              source_manifest['module']['version_code'])
             self.packaged_targets = manifest['targets']['include']
+            self.packaged_resources = manifest['resources']
             for relative in manifest['resources']['files']:
                 self.assertEqual((manifest_path.parent / relative).read_bytes(),
                                  (self.root / relative).read_bytes())
@@ -223,6 +228,57 @@ class CanonicalDelivery(unittest.TestCase):
         self.assertEqual(self.packaged_targets, [BAND1028])
         self.assertEqual(metadata['background_targets'], ['launcher', 'control_center', 'notifications', 'widgets'])
         self.assertEqual(metadata['font_reload_device_status'], 'NOT_PROBED')
+
+    def test_n67_isolates_resources_and_firmware_suite(self):
+        self.invoke('--target', N67, '--firmware-tests', firmware_python='/mock/firmware-python')
+        self.assertEqual(self.packaged_targets, [N67])
+        self.assertEqual(self.packaged_resources, {'files': [N67_LOGO]})
+        self.assertEqual([Path(command[1]).name for command, _ in self.native_commands()],
+                         ['firmware_n67.py'])
+        metadata = json.loads((self.output / 'validation.json').read_text())
+        self.assertEqual(metadata['firmware_sha256'], {N67: N67_AP})
+        self.assertEqual(metadata['native_firmware_suites'], {N67: ['firmware_n67']})
+        self.assertEqual(metadata['cross_target_suites'], [])
+        self.assertFalse(metadata['font_reload'])
+        self.assertEqual(metadata['font_reload_device_status'], 'UNSUPPORTED')
+        self.assertEqual(metadata['background_targets'], [])
+        self.assertEqual(metadata['background_blur_mode'], 'UNSUPPORTED')
+        self.assertEqual(metadata['background_device_status'], 'UNSUPPORTED')
+        self.assertEqual(metadata['physical_device'], 'NOT_PROBED')
+        self.assertEqual(metadata['target_features'][N67], {
+            'static_test_abi': True, 'image_path_redirect': True, 'semantic_manager': True,
+            'manager_icon': True, 'font_reload': False, 'calendar': True,
+            'calendar_mode': 'themed_text_or_stock_v8', 'custom_calendar_layout': True,
+            'native_backgrounds': False, 'active_cache_refresh': True,
+            'cache_scope': 'mapped_v8_file_images', 'forced_redraw': False,
+            'quickapp_icons': False, 'device_status': 'NOT_PROBED',
+        })
+        self.assertEqual((self.output / 'INSTALL.md').read_text(), 'N67 only\n')
+        self.assertFalse((self.output / 'FONT_RELOAD.md').exists())
+        self.assertIn('Static test build only', (self.output / 'README.md').read_text())
+
+    def test_n67_refuses_mixed_bundles_before_compilation(self):
+        with self.assertRaises(SystemExit):
+            self.invoke('--target', BAND155, '--target', N67)
+        self.assertFalse(self.commands)
+        self.assertFalse(self.output.exists())
+
+    def test_n67_scopes_constants_and_keeps_v9_default(self):
+        options = self.builder.OPTIONS
+        profile = self.root / 'targets' / N67 / 'build.toml'
+        profile.write_text(f'firmware_sha256 = "{N67_AP}"\nallowed_constants = ["0x12345678"]\n')
+        with self.assertRaisesRegex(ValueError, 'firmware mismatch'):
+            options['scoped_manifest'](self.root, '0' * 64, N67)
+        isolated = tomllib.loads(options['scoped_manifest'](self.root, N67_AP, N67))
+        original = tomllib.loads((self.root / 'Canopus.toml').read_text())
+        self.assertIn(N67, original['targets']['exclude'])
+        self.assertEqual(isolated['targets'], {'include': [N67]})
+        self.assertEqual(isolated['build']['allowed_constants'], ['0x12345678'])
+        self.assertEqual(isolated['build']['sources'], original['build']['sources'])
+        self.assertEqual(isolated['resources'], {'files': [N67_LOGO]})
+        normal = tomllib.loads(options['selected_manifest'](self.root, [BAND155]))
+        self.assertEqual(normal['resources'], original['resources'])
+        self.assertNotIn('allowed_constants', normal['build'])
 
     def test_mixed_p65_bundle_keeps_legacy_support_per_target(self):
         self.invoke('--target', BAND155, '--target', P65)

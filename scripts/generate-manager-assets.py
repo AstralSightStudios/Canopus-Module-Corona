@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-"""Generate lossless LVGL v9 image resources from the existing Manager PNGs.
+"""Generate lossless LVGL image resources from the existing Manager PNGs.
 
 Uses only Python's standard library. The pinned sources are noninterlaced RGBA8
-PNG files. Each image becomes a standalone LVGL v9 ``.bin`` written under
-``build/manager-resources/`` and shipped as a ``.canopus`` package resource
-(``resources/common/<name>.bin``). At install the package extractor drops every
-resource into the module data root, so the module reads them by name and never
-carries image bytes inside the ELF.
+PNG files. Each image becomes a standalone ``.bin`` shipped as a ``.canopus``
+package resource. By default the v9 files go to ``build/manager-resources/``.
+For Band 9 Pro, --lvgl-v8 writes just the launcher icon to
+``build/manager-resources-v8/logo.bin``. The semantic UI needs no images.
+At install the package extractor drops resources into the module data root,
+so the module reads them by name and never carries image bytes inside the ELF.
 
-``src/generated/manager_assets.inc`` holds only the file names and byte lengths
-used at runtime to locate and sanity-check each extracted resource.
+The corresponding ``src/generated/manager_assets*.inc`` table holds only the
+file names and byte lengths used at runtime to check each extracted resource.
 
 Run --check in CI to verify pixels and generated-file drift.
 """
@@ -22,7 +23,11 @@ import zlib
 ROOT = Path(__file__).resolve().parents[1]
 RESOURCE_DIR = ROOT / 'build/manager-resources'
 OUTPUT = ROOT / 'src/generated/manager_assets.inc'
+V8_RESOURCE_DIR = ROOT / 'build/manager-resources-v8'
+V8_OUTPUT = ROOT / 'src/generated/manager_assets_v8.inc'
+V8_HEADER = struct.Struct('<I')
 HEADER = struct.Struct('<BBHHHHH')
+LOGO = ('logo', 'logo.png')
 ASSETS = [
     ('status-running', 'images/status-running.png'),
     ('status-config-error', 'images/status-config-error.png'),
@@ -34,8 +39,9 @@ ASSETS = [
     ('none', 'images/none.png'),
     ('check', 'images/true.png'),
     ('uncheck', 'images/false.png'),
-    ('logo', 'logo.png'),
+    LOGO,
 ]
+V8_ASSETS = [LOGO]
 
 
 def paeth(a, b, c):
@@ -91,19 +97,29 @@ def read_png(path):
     return width, height, bytes(rows)
 
 
-def to_lvgl(width, height, rgba):
+def bgra_pixels(rgba):
+    bgra = bytearray(rgba)
+    bgra[0::4], bgra[2::4] = rgba[2::4], rgba[0::4]
+    return bgra
+
+
+def to_lvgl(width, height, rgba, *, lvgl_v8=False):
+    if lvgl_v8:
+        # N67 uses LV_IMG_CF_TRUE_COLOR_ALPHA with 32-bit colour. The v8
+        # header packs two 11-bit dimensions and has no stride field.
+        if not (0 < width < 2048 and 0 < height < 2048):
+            raise ValueError('invalid LVGL v8 dimensions')
+        return V8_HEADER.pack(5 | (width << 10) | (height << 21)) + bgra_pixels(rgba)
     colors = list(dict.fromkeys(zip(rgba[0::4], rgba[1::4], rgba[2::4], rgba[3::4])))
     if len(colors) <= 256:
         lookup = {color: index for index, color in enumerate(colors)}
         palette = b''.join(bytes((b, g, r, a)) for r, g, b, a in colors).ljust(1024, b'\0')
         indices = bytes(lookup[pixel] for pixel in zip(rgba[0::4], rgba[1::4], rgba[2::4], rgba[3::4]))
         return HEADER.pack(0x19, 0x0a, 0, width, height, width, 0) + palette + indices
-    bgra = bytearray(rgba)
-    bgra[0::4], bgra[2::4] = rgba[2::4], rgba[0::4]
-    return HEADER.pack(0x19, 0x10, 0, width, height, width * 4, 0) + bgra
+    return HEADER.pack(0x19, 0x10, 0, width, height, width * 4, 0) + bgra_pixels(rgba)
 
 
-def verify_image(image, width, height, rgba):
+def v9_pixels(image, width, height):
     magic, color, flags, w, h, stride, reserved = HEADER.unpack_from(image)
     if (magic, flags, w, h, reserved) != (0x19, 0, width, height, 0):
         raise ValueError('incorrect LVGL v9 header')
@@ -117,52 +133,68 @@ def verify_image(image, width, height, rgba):
         pixels = image[12:]
     else:
         raise ValueError('unexpected LVGL color format')
+    return pixels
+
+
+def verify_image(image, width, height, rgba, *, lvgl_v8=False):
+    if lvgl_v8:
+        if len(image) != V8_HEADER.size + width * height * 4:
+            raise ValueError('incorrect LVGL v8 image size')
+        header, = V8_HEADER.unpack_from(image)
+        if (header & 0x3ff, (header >> 10) & 0x7ff, header >> 21) != (5, width, height):
+            raise ValueError('incorrect LVGL v8 header')
+        pixels = image[V8_HEADER.size:]
+    else:
+        pixels = v9_pixels(image, width, height)
     if pixels[0::4] != rgba[2::4] or pixels[1::4] != rgba[1::4] or pixels[2::4] != rgba[0::4] or pixels[3::4] != rgba[3::4]:
         raise ValueError('pixel or alpha mismatch')
 
 
-def build_resources():
+def build_resources(*, lvgl_v8=False):
     """Return {filename: image_bytes} and the .inc metadata text."""
     records, files, raw_total = [], {}, 0
-    for name, source in ASSETS:
+    for name, source in V8_ASSETS if lvgl_v8 else ASSETS:
         path = ROOT / 'assets/manager' / source
         width, height, rgba = read_png(path)
-        image = to_lvgl(width, height, rgba)
-        verify_image(image, width, height, rgba)
+        image = to_lvgl(width, height, rgba, lvgl_v8=lvgl_v8)
+        verify_image(image, width, height, rgba, lvgl_v8=lvgl_v8)
         filename = f'{name}.bin'
         files[filename] = image
         records.append(f'    {{"{filename}", {len(image)}u}},')
         raw_total += len(image)
-    lines = ['/* Generated by scripts/generate-manager-assets.py; do not edit. */']
-    lines.extend(['static const struct asset_record asset_records[RH_MANAGER_ASSET_COUNT] = {', *records, '};', ''])
+    option = ' --lvgl-v8' if lvgl_v8 else ''
+    lines = [f'/* Generated by scripts/generate-manager-assets.py{option}; do not edit. */']
+    count = '' if lvgl_v8 else 'RH_MANAGER_ASSET_COUNT'
+    lines.extend([f'static const struct asset_record asset_records[{count}] = {{', *records, '};', ''])
     return files, '\n'.join(lines), raw_total
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--check', action='store_true')
+    parser.add_argument('--lvgl-v8', action='store_true', help='generate Band 9 Pro CF5 launcher icon')
     args = parser.parse_args()
-    files, content, raw_total = build_resources()
-    stale = OUTPUT.exists() and OUTPUT.read_text() != content
+    resource_dir, output = (V8_RESOURCE_DIR, V8_OUTPUT) if args.lvgl_v8 else (RESOURCE_DIR, OUTPUT)
+    files, content, raw_total = build_resources(lvgl_v8=args.lvgl_v8)
     if args.check:
-        bad = []
+        bad = [] if output.exists() and output.read_text() == content else [output]
         for filename, image in files.items():
-            target = RESOURCE_DIR / filename
+            target = resource_dir / filename
             if not target.exists() or target.read_bytes() != image:
-                bad.append(str(target.relative_to(ROOT)))
-        if stale or bad:
-            if stale:
-                print(f'{OUTPUT.relative_to(ROOT)} is stale; run {Path(__file__).name}', file=sys.stderr)
+                bad.append(target)
+        if bad:
+            command = Path(__file__).name + (' --lvgl-v8' if args.lvgl_v8 else '')
             for path in bad:
-                print(f'{path} is stale; run {Path(__file__).name}', file=sys.stderr)
+                print(f'{path.relative_to(ROOT)} is stale; run {command}', file=sys.stderr)
             return 1
     else:
-        RESOURCE_DIR.mkdir(parents=True, exist_ok=True)
+        resource_dir.mkdir(parents=True, exist_ok=True)
         for filename, image in files.items():
-            (RESOURCE_DIR / filename).write_bytes(image)
-        OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-        OUTPUT.write_text(content)
-    print(f'{len(ASSETS)} resources verified: {raw_total:,} image bytes as .canopus package resources')
+            (resource_dir / filename).write_bytes(image)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(content)
+    noun = 'resource' if len(files) == 1 else 'resources'
+    print(f'{len(files)} {noun} verified: {raw_total:,} image bytes as .canopus package resources')
     return 0
 
 

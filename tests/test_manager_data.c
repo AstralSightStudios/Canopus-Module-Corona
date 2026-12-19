@@ -13,6 +13,12 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#if defined(RH_TARGET_N67) && RH_TARGET_N67
+enum { feature_count=0 };
+#else
+enum { feature_count=5 };
+#endif
+
 static char sandbox[512];
 static int fail_write,fail_rename,fail_unlink,fail_close,alloc_budget=-1;
 static const char *fail_write_path,*fail_rename_path,*fail_stat_path,*fail_remove_path,*fail_sync_path;
@@ -91,6 +97,55 @@ static void setup(void) {
 }
 static void cleanup_dir(const char *path) {DIR *d=opendir(path);assert(d);struct dirent *e;char file[1024];while((e=readdir(d))){if(!strcmp(e->d_name,".")||!strcmp(e->d_name,".."))continue;snprintf(file,sizeof(file),"%s/%s",path,e->d_name);struct stat s;assert(!lstat(file,&s));if(S_ISDIR(s.st_mode))cleanup_dir(file);else assert(!unlink(file));}closedir(d);assert(!rmdir(path));}
 static void test_core(void) {
+#if defined(RH_TARGET_N67) && RH_TARGET_N67
+    struct rh_manager_data *d=0; struct rh_manager_mix_item item;
+    uint32_t n; char *text;
+    setup();
+    fixture("themes/alpha/corona.json",
+        "{\"format\":\"canopus-resource-pack\",\"formatVersion\":1,\"themeId\":\"alpha\",\"name\":\"N67\","
+        "\"mappings\":[{\"source\":\"S:/system/image/launcher/\",\"destination\":\"icons/\"},"
+        "{\"source\":\"/system/font/main.ttf\",\"destination\":\"font.ttf\"}],"
+        "\"quickappIcons\":[{\"package\":\"a.b\",\"destination\":\"bg.bin\"}],"
+        "\"calendar\":{\"day\":{\"type\":\"text\",\"align\":\"center\",\"size\":32,\"y\":9,\"color\":\"#1c2630\"},"
+        "\"weekday\":{\"type\":\"text\",\"align\":\"center\",\"size\":16,\"y\":-23,\"color\":\"#00b7ff\","
+        "\"context\":[\"周一\",\"周二\",\"周三\",\"周四\",\"周五\",\"周六\",\"周日\"]}},"
+        "\"backgrounds\":{\"launcher\":\"bg.bin\"}}");
+    fixture("themes/alpha/font.ttf","FONT");
+    fixture("themes/alpha/icons/alarm.rle","RLE");
+    fixture("themes/alpha/icons/calendar_icon.bin","CAL");
+    fixture("themes/alpha/icons/extra.txt","other");
+    assert(!rh_manager_data_create(&ctx,0,&d));
+    assert(!rh_manager_data_mix_count(d,&n)&&n==5);
+    unsigned calendars=0;
+    for(uint32_t i=0;i<n;i++) {
+        assert(!rh_manager_data_mix_get(d,i,&item)); assert(!item.feature);
+        if(!strcmp(item.key,"/system/image/launcher/calendar_icon.bin")) {
+            assert(!strcmp(item.label,"动态日历")); calendars++;
+        }
+    }
+    assert(calendars==1);
+    assert(rh_manager_data_option_count(d,"feature:launcher",&n)==-22);
+    assert(rh_manager_data_choose(d,"feature:calendar","alpha")==-22);
+    assert(!rh_manager_data_choose(d,"/system/image/launcher/alarm.rle","@system"));
+    assert(!rh_manager_data_mix_get(d,0,&item) && !strcmp(item.label,"alarm.rle"));
+    assert(!strcmp(item.key,"/system/image/launcher/alarm.rle"));
+    assert(!rh_manager_data_prepare_apply(d,"active/1"));
+    text=read_fixture("active/1/mappings.tsv");
+    assert(strstr(text,"/system/image/launcher/\tthemes/alpha/icons/\n"));
+    assert(strstr(text,"/system/image/launcher/alarm.rle\t@system\n"));
+    assert(!strstr(text,"S:")&&!strstr(text,"quickapp")&&!strstr(text,".ttf")); free(text);
+    text=read_fixture("active/1/backgrounds.cfg"); assert(strstr(text,"launcher=system\n")); free(text);
+    text=read_fixture("active/1/calendar.cfg");
+    assert(strstr(text,"day\ttext\tcenter\t0\t9\t32\t1C2630\t0\n"));
+    assert(strstr(text,"weekday\ttext\tcenter\t0\t-23\t16\t00B7FF\t7\n周一\n周二\n周三\n周四\n周五\n周六\n周日\n"));
+    free(text);
+    assert(!rh_manager_data_complete_apply(d,0));
+    assert(!rh_manager_data_choose(d,"/system/image/launcher/calendar_icon.bin","@system"));
+    assert(!rh_manager_data_prepare_apply(d,"active/2"));
+    text=read_fixture("active/2/calendar.cfg"); assert(!strcmp(text,"version=1\n")); free(text);
+    assert(!rh_manager_data_complete_apply(d,0));
+    rh_manager_data_destroy(d); assert(!blocks&&!open_directories); cleanup_dir(sandbox);
+#else
     struct rh_manager_data *d=0;struct rh_manager_metadata meta;struct rh_manager_mix_item item;struct rh_manager_option option;char id[65];uint32_t n;char *text;
     setup();assert(!rh_manager_data_create(&ctx,0,&d));assert(d);assert(!strcmp(rh_manager_data_root(d),"/data/canopus/m.corona/"));assert(rh_manager_data_order_count(d)==3);
     assert(!rh_manager_data_order_get(d,0,id,&meta));assert(!strcmp(id,"alpha"));assert(meta.available && meta.has_version_code && meta.version_code==9007199254740991ULL);assert(!strcmp(meta.name,"主题 A"));assert(!strcmp(meta.targets,"Band 11"));
@@ -140,12 +195,13 @@ static void test_core(void) {
     fail_unlink=1;assert(rh_manager_data_delete(d,"beta")==-EIO);fail_unlink=0;assert(rh_manager_data_order_count(d)==3);assert(!rh_manager_data_delete(d,"beta"));assert(rh_manager_data_order_count(d)==2);assert(fs_exists(&ctx,"themes/beta")==1);assert(fs_exists(&ctx,"themes/beta/corona.json")==0);
     fixture("resource-active-generations.json","broken");assert(rh_manager_data_delete(d,"alpha")==-22);
     rh_manager_data_destroy(d);assert(!blocks);cleanup_dir(sandbox);
+#endif
 }
 static void test_apply_overlap(void) {
     struct rh_manager_data *d=0;char *text;
     setup();assert(!rh_manager_data_create(&ctx,0,&d));assert(!rh_manager_data_prepare_apply(d,"active/3"));
     text=read_fixture("active/3/mappings.tsv");assert(strstr(text,"/resource/a/x.bin\tthemes/alpha/icons/x.bin"));assert(strstr(text,"/resource/a/y.bin\tthemes/alpha/icons/y.bin"));free(text);
-    text=read_fixture("active/3/calendar.cfg");assert(strstr(text,"day\ttext\ttop_mid\t0\t34\t0\tABCD01\t0"));free(text);
+    text=read_fixture("active/3/calendar.cfg");assert(feature_count ? strstr(text,"day\ttext\ttop_mid\t0\t34\t0\tABCD01\t0")!=0:!strstr(text,"day\t"));free(text);
     assert(!rh_manager_data_complete_apply(d,0));assert(rh_manager_data_prepare_apply(d,"active/3")==-EEXIST);
     rh_manager_data_destroy(d);assert(!blocks);cleanup_dir(sandbox);
 }
@@ -304,7 +360,7 @@ static void test_256_rules(void) {
     }
     assert(used+3u<40000u);strcpy(manifest+used,"]}");fixture("themes/alpha/corona.json",manifest);free(manifest);
     assert(!rh_manager_data_create(&ctx,0,&d));assert(!rh_manager_data_move(d,2,1));
-    assert(!rh_manager_data_mix_count(d,&count)&&count==262);
+    assert(!rh_manager_data_mix_count(d,&count)&&count==257+feature_count);
     assert(!rh_manager_data_prepare_apply(d,"active/6"));text=read_fixture("active/6/mappings.tsv");assert(strstr(text,"/resource/exact/255.bin\tthemes/alpha/255.bin"));free(text);assert(!rh_manager_data_complete_apply(d,0));
     rh_manager_data_destroy(d);assert(!blocks&&!live_bytes);cleanup_dir(sandbox);
 }
@@ -328,7 +384,7 @@ static void test_overlong_concrete_path(void) {
     setup();prefix_path[0]='/';memset(prefix_path+1,'a',203);prefix_path[204]='/';prefix_path[205]=0;
     memset(filename,'b',56);strcpy(filename+56,".bin");snprintf(asset,sizeof(asset),"themes/alpha/icons/%s",filename);fixture(asset,"TOO LONG SOURCE");fixture("themes/alpha/icons/ok.bin","VALID");
     snprintf(manifest,sizeof(manifest),"{\"format\":\"canopus-resource-pack\",\"formatVersion\":1,\"themeId\":\"alpha\",\"name\":\"long prefix\",\"mappings\":[{\"source\":\"%s\",\"destination\":\"icons/\"}]}",prefix_path);fixture("themes/alpha/corona.json",manifest);
-    assert(!rh_manager_data_create(&ctx,0,&d));assert(!rh_manager_data_mix_count(d,&count)&&count==9);
+    assert(!rh_manager_data_create(&ctx,0,&d));assert(!rh_manager_data_mix_count(d,&count)&&count==4+feature_count);
     assert(!rh_manager_data_prepare_apply(d,"active/7"));assert(!rh_manager_data_complete_apply(d,0));
     rh_manager_data_destroy(d);assert(!blocks&&!live_bytes);cleanup_dir(sandbox);
 }
@@ -366,8 +422,8 @@ static void test_connect_install_and_list(void) {
     assert(!rh_manager_data_option_get(d,"/resource/g.bin",0,&option)); assert(strstr(option.preview,"themes/gamma/7/g.bin"));
     assert(!rh_manager_data_prepare_apply(d,"active/20"));
     text=read_fixture("active/20/mappings.tsv"); assert(strstr(text,"/resource/g.bin\tthemes/gamma/7/g.bin\n")); free(text);
-    text=read_fixture("active/20/backgrounds.cfg");assert(strstr(text,"launcher=themes/gamma/7/g.bin\n"));free(text);
-    text=read_fixture("active/20/calendar.cfg");assert(strstr(text,"\nthemes/gamma/7/g.bin\n")&&!strstr(text,"staging/"));free(text);
+    text=read_fixture("active/20/backgrounds.cfg");assert(strstr(text,feature_count ? "launcher=themes/gamma/7/g.bin\n":"launcher=system\n"));free(text);
+    text=read_fixture("active/20/calendar.cfg");assert(!!strstr(text,"\nthemes/gamma/7/g.bin\n")==!!feature_count&&!strstr(text,"staging/"));free(text);
     assert(!rh_manager_data_complete_apply(d,0));
     size=sizeof(payload); assert(rh_manager_data_connect_list(d,revision,0,payload,&size)==-10&&size==0);
     revision=rh_manager_data_revision(d);
@@ -825,7 +881,7 @@ static void test_empty_install_and_read_failures(void) {
     assert(!strcmp(rh_manager_data_root(d),"/data/canopus/m.corona/"));
     assert(rh_manager_data_order_count(d)==1);
     assert(!rh_manager_data_order_get(d,0,id,0)&&!strcmp(id,"@system"));
-    assert(!rh_manager_data_mix_count(d,&n)&&n==5);
+    assert(!rh_manager_data_mix_count(d,&n)&&n==feature_count);
     for(uint32_t i=0;i<n;i++) {
         assert(!rh_manager_data_mix_get(d,i,&item));assert(item.feature&&!strcmp(item.choice,"@default"));
         assert(!rh_manager_data_option_count(d,item.key,&n)&&n==(i==4?2u:3u));
@@ -833,9 +889,9 @@ static void test_empty_install_and_read_failures(void) {
         n=5;
     }
     assert(!rh_manager_data_refresh(d));assert(!fs_exists(&ctx,"resource-order.json"));
-    fail_write=0;assert(!rh_manager_data_choose(d,"feature:launcher","@blur"));
+    fail_write=0;assert(rh_manager_data_choose(d,"feature:launcher","@blur")==(feature_count ? 0:-22));
     assert(!rh_manager_data_prepare_apply(d,"active/1"));
-    text=read_fixture("active/1/backgrounds.cfg");assert(strstr(text,"launcher=blur\n"));free(text);
+    text=read_fixture("active/1/backgrounds.cfg");assert(strstr(text,feature_count ? "launcher=blur\n":"launcher=system\n"));free(text);
     assert(!rh_manager_data_complete_apply(d,0));
     rh_manager_data_destroy(d);assert(!blocks&&!live_bytes);cleanup_dir(sandbox);
 
@@ -850,9 +906,9 @@ static void test_empty_install_and_read_failures(void) {
     assert(rh_manager_data_delete(d,"beta")==-22);assert(fs_exists(&ctx,"themes/beta/x.bin")==1);
     text=read_fixture("resource-overrides.json");assert(strstr(text,"\"invalid\""));free(text);
     fixture("resource-overrides.json","{\"version\":2,\"overrides\":{},\"features\":{}}");
-    assert(!rh_manager_data_mix_count(d,&n)&&n==7);
+    assert(!rh_manager_data_mix_count(d,&n)&&n==2+feature_count);
     assert(!rh_manager_data_mix_get(d,0,&item)&&!strcmp(item.choice,"@default"));
-    assert(!rh_manager_data_mix_get(d,5,&item)&&!strcmp(item.choice,"@default"));
+    assert(!rh_manager_data_mix_get(d,feature_count,&item)&&!strcmp(item.choice,"@default"));
     rh_manager_data_destroy(d);assert(!blocks&&!live_bytes);cleanup_dir(sandbox);
 }
 static void test_prepare_apply_excluding(void) {
@@ -861,8 +917,8 @@ static void test_prepare_apply_excluding(void) {
     assert(!rh_manager_data_create(&ctx,0,&d));
     assert(rh_manager_data_system_index(d)==2);
     assert(!rh_manager_data_choose(d,"/resource/a/x.bin","alpha"));
-    assert(!rh_manager_data_choose(d,"feature:launcher","alpha"));
-    assert(!rh_manager_data_choose(d,"feature:calendar","alpha"));
+    assert(rh_manager_data_choose(d,"feature:launcher","alpha")==(feature_count ? 0:-22));
+    assert(rh_manager_data_choose(d,"feature:calendar","alpha")==(feature_count ? 0:-22));
     assert(!rh_manager_data_prepare_apply(d,"active/49"));
     fixture("active-config","active/49\n");
     assert(!rh_manager_data_complete_apply(d,1));
@@ -876,7 +932,7 @@ static void test_prepare_apply_excluding(void) {
     assert(!strstr(text,"alpha"));
     free(text);
     text=read_fixture("active/50/backgrounds.cfg");
-    assert(strstr(text,"launcher=blur\n"));
+    assert(strstr(text,feature_count ? "launcher=blur\n":"launcher=system\n"));
     assert(!strstr(text,"alpha"));
     free(text);
     text=read_fixture("active/50/calendar.cfg");

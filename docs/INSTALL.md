@@ -299,6 +299,11 @@ query 需要至少 48 字节可写剩余空间，成功后发布 writer；40 字
 | -2010 | 重绑定状态不一致 |
 | -2011 | 刷新定时器分配失败（重定向已驻留，可再次激活重试） |
 | -2012 | 轮询定时器分配失败（hook 已驻留，可再次激活重试） |
+| -2015 | 9 Pro 的图片缓存布局或回调不匹配，或指定图像未能从缓存移除 |
+| -2154 | 9 Pro 的原生日历生成函数或图像描述符检查失败 |
+| -2155 | 9 Pro 未能读取有效的本地日期 |
+| -2156 | 9 Pro 未生成可用的动态日历图标，可再次执行重载 |
+| -2157 | 9 Pro 的日历布局不兼容，请为本机型转换资源包 |
 
 stop/deactivate 在安装后返回 SDK 的 `CANOPUS_RESULT_REBOOT_REQUIRED`。
 这表示**尚未停止**，并非已经拆除 Hook。installed 表示模块曾成功发布回调，
@@ -315,7 +320,7 @@ stop/deactivate 在安装后返回 SDK 的 `CANOPUS_RESULT_REBOOT_REQUIRED`。
   先禁用旧模块并完整重启，确认它不再恢复后再安装新模块；不能同时启用两者。
 - 框架 module ID、registration、receipt、registry 统一为 `corona`；快应用包名与主题目录
   仍使用 `ng.lst.corona`。
-- semver 为 0.3.2，`version_code` 为 5，CMI2 格式版本为 2（176 字节）。
+- semver 为 0.3.10，`version_code` 为 13，CMI2 格式版本为 2（176 字节）。
   后续升级需增加 `version_code`；同版本返回 `STAGE_DUPLICATE(-105)`，
   低版本返回 `STAGE_DOWNGRADE(-109)`，更高版本安装成功后重启生效。
 

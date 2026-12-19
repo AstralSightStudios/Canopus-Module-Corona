@@ -10,8 +10,15 @@
 #endif
 #define RH_CALENDAR_BANK0 RH_APP_FILES_ROOT "calendar-alpha-0.bin"
 #define RH_CALENDAR_BANK1 RH_APP_FILES_ROOT "calendar-alpha-1.bin"
+#if defined(RH_TARGET_N67) && RH_TARGET_N67
+/* Text-only day/weekday contexts, 63 bytes of UTF-8 and a terminator each.
+ * Leave space for the header and three rows in the on-disk representation. */
+#define RH_CALENDAR_POOL_BYTES ((31u + 7u) * 64u)
+#define RH_CALENDAR_CONFIG_BYTES (RH_CALENDAR_POOL_BYTES + 256u)
+#else
 #define RH_CALENDAR_POOL_BYTES 12796u
 #define RH_CALENDAR_CONFIG_BYTES 14336u
+#endif
 #define RH_CALENDAR_NONE 0u
 #define RH_CALENDAR_TEXT 1u
 #define RH_CALENDAR_IMAGE 2u

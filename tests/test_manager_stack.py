@@ -19,7 +19,7 @@ CLANG = shutil.which(os.environ.get("CLANG", "clang"))
 @unittest.skipUnless(CLANG, "ARM clang is required for stack-usage verification")
 class ManagerStack(unittest.TestCase):
     def test_empty_page_stack_budget(self):
-        for target in (155, 179, 1043, 1028, "P65"):
+        for target in (155, 179, 1043, 1028, "P65", "N67"):
             with self.subTest(target=target), tempfile.TemporaryDirectory(prefix="corona-stack-") as tmp:
                 frames = {}
                 for source in ("manager_data", "manager_ui"):

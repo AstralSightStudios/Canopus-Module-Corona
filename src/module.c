@@ -16,7 +16,7 @@
 #endif
 
 #define RH_MODULE_ID "corona"
-#define RH_VERSION "0.3.7"
+#define RH_VERSION "0.3.10"
 /* Resolve app-scoped control paths using the selected firmware target. */
 #define RH_CONTROL_CONFIG RH_CONFIG_PATH
 #define RH_RELOAD_PREFIX "resource-hook-reload-v1\t"
@@ -24,7 +24,9 @@
 #define RH_STATUS_PREFIX "resource-hook-status-v1\tng.lst.corona\t"
 #define RH_CONTROL_REQUEST_MAX 128u
 #define RH_RELOAD_POLL_MS 1000u
-#if defined(RH_TARGET_P65) && RH_TARGET_P65
+#if defined(RH_TARGET_N67) && RH_TARGET_N67
+#define RH_TARGET_ID "xiaomi-band-9-pro-3.1.190"
+#elif defined(RH_TARGET_P65) && RH_TARGET_P65
 #define RH_TARGET_ID "redmi-watch-6-3.100.043"
 #elif RH_TARGET_O66
 #define RH_TARGET_ID RH_TARGET_ID_O66
@@ -52,6 +54,9 @@ static int configured, activated_once;
 static int32_t config_error, quickapp_error, calendar_config_error, calendar_error;
 static unsigned calendar_started;
 static int32_t background_error;
+#if defined(RH_TARGET_N67) && RH_TARGET_N67
+static int32_t image_cache_error;
+#endif
 static unsigned background_initialized;
 static uint32_t images_dropped;
 static uint32_t redraws;
@@ -521,7 +526,7 @@ static void refresh_step(unsigned ui_owner) {
     struct rh_snapshot *current_pin, *previous_pin, *previous_owner = 0;
     const struct rh_mapping_view *old;
     uint32_t irq;
-#if RH_TARGET_O66
+#if RH_TARGET_O66 || (defined(RH_TARGET_N67) && RH_TARGET_N67)
     if (!ui_owner) return;
 #endif
     irq = rh_platform_lock();
@@ -540,6 +545,27 @@ static void refresh_step(unsigned ui_owner) {
     previous = rh_snapshot_view(previous_pin);
     old = previous_pin ? &previous : 0;
     rh_platform_unlock(irq);
+#if defined(RH_TARGET_N67) && RH_TARGET_N67
+    /* v8 draws from the file key on the next paint. The launcher may have
+     * decoded stock images before activation, even on a cold boot. */
+    int retired = rh_n67_retire_images(old, &current);
+    int calendar_rc = 0;
+    /* The 50 ms UI refresh can run before the first one-second watch tick. */
+    if (!calendar_started && rh_platform_calendar_affected(0, &current)) {
+        calendar_config_error = manager_calendar_start();
+        if (!calendar_config_error) calendar_started = 1;
+    }
+    if (retired >= 0 && (calendar_error || rh_platform_calendar_affected(old, &current)))
+        calendar_rc = rh_platform_refresh_calendar();
+    irq = rh_platform_lock();
+    image_cache_error = retired < 0 ? -2015 : 0;
+    calendar_error = calendar_rc;
+    if (retired > 0 && images_dropped != UINT32_MAX) images_dropped++;
+    cache_dropped = images_done = retired >= 0;
+    calendar_done = !calendar_rc;
+    fonts_done = 1;
+    font_result = 0;
+#else
     if (!rh_platform_redraw_ready()) goto done;
     if (!cache_dropped) {
         int old_rc = old ? rh_platform_retire_mapped_images(old) : 1;
@@ -583,22 +609,22 @@ static void refresh_step(unsigned ui_owner) {
     if (cache_dropped && fonts_done && calendar_done && !images_done &&
         rh_platform_refresh_mapped_images(old, &current) >= 0)
         images_done = 1;
-    if (cache_dropped && images_done && fonts_done && calendar_done &&
-        rh_platform_request_full_redraw() == 0) {
-        int32_t done;
-        irq = rh_platform_lock();
-        done = refresh_timer;
-        if (redraws != UINT32_MAX) redraws++;
-        refresh_pending = 0;
-        refresh_timer = -1;
-        previous_owner = refresh_previous_snapshot;
-        refresh_previous_snapshot = 0;
-        rh_platform_unlock(irq);
-        /* Service timers belong to the module, not a native UI object. Retire
-         * the retry even when the watcher completes this transaction. */
-        if (done >= 0) delete_timer(done);
-    }
+    if (!cache_dropped || !images_done || !fonts_done || !calendar_done ||
+        rh_platform_request_full_redraw() != 0) goto done;
+    irq = rh_platform_lock();
+    if (redraws != UINT32_MAX) redraws++;
+#endif
+    int32_t timer = refresh_timer;
+    refresh_pending = 0;
+    refresh_timer = -1;
+    previous_owner = refresh_previous_snapshot;
+    refresh_previous_snapshot = 0;
+    rh_platform_unlock(irq);
+    /* The watcher can finish a refresh before the service timer fires. */
+    if (timer >= 0) delete_timer(timer);
+#if !defined(RH_TARGET_N67) || !RH_TARGET_N67
 done:
+#endif
     snapshot_release(previous_owner);
     snapshot_release(previous_pin);
     snapshot_release(current_pin);
@@ -639,6 +665,28 @@ static int request_refresh(void) {
      * completed activation. A subsequent activate can retry scheduling. */
     return ensure_refresh_timer();
 }
+
+#if defined(RH_TARGET_N67) && RH_TARGET_N67
+/* S: passes an absolute member path. Only the resolved name escapes the
+ * snapshot, so reloading a theme cannot invalidate an outstanding handle. */
+static int archive_resolve(const char *path, char *mapped) {
+    struct rh_snapshot *snapshot;
+    struct rh_mapping_view view;
+    int result;
+    uint32_t irq = rh_platform_lock();
+    snapshot = active_snapshot;
+    if (!snapshot || snapshot->references == UINT32_MAX) {
+        rh_platform_unlock(irq);
+        return 0;
+    }
+    snapshot->references++;
+    rh_platform_unlock(irq);
+    view = rh_snapshot_view(snapshot);
+    result = rh_resolve_view(&view, path, mapped);
+    snapshot_unpin(snapshot, 1u);
+    return result;
+}
+#endif
 
 static int stock_preview_prefix(const char *path) {
     static const char prefix[] = ".rh_sys/";
@@ -684,7 +732,8 @@ static int rh_wrapper(void *d, const char *p, int m) {
     view = rh_snapshot_view(snapshot);
     rh_platform_unlock(irq);
     result = 0;
-#if !defined(RH_TARGET_1043) || !RH_TARGET_1043
+#if RH_HAS_NATIVE_CALENDAR && (!defined(RH_TARGET_1043) || !RH_TARGET_1043) && \
+    (!defined(RH_TARGET_N67) || !RH_TARGET_N67)
     if (d == S.driver && m == 2 && S.original) {
         const char *derived = rh_calendar_redirect(p);
         char mapped[RH_PATH];
@@ -866,6 +915,9 @@ static struct control_status_snapshot control_status_snapshot(void) {
     status.error = config_error ? config_error : (quickapp_error ? quickapp_error :
                    (calendar_config_error ? calendar_config_error : calendar_error));
     if (!status.error) status.error = background_error;
+#if defined(RH_TARGET_N67) && RH_TARGET_N67
+    if (!status.error) status.error = image_cache_error;
+#endif
     status.count = S.count;
     status.pending = refresh_pending;
     rh_platform_unlock(irq);
@@ -994,7 +1046,7 @@ static int poll_control_file(const char *signal, uint32_t signal_size,
     struct rh_snapshot *new_declarations = 0, *old_declarations = 0;
     struct rh_mapping_view captured_view;
     struct rh_calendar_config *calendar_candidate = 0;
-    int fd, rc, identical, calendar_affected, revision = 0, quickapp_affected;
+    int fd, rc, identical, calendar_affected, revision = 0, icons_affected;
     int outcome = CANOPUS_SVC_ERR_BUSY;
     unsigned commit_reserved = 0;
     struct rh_backgrounds background_candidate;
@@ -1098,7 +1150,18 @@ static int poll_control_file(const char *signal, uint32_t signal_size,
     captured_view = rh_snapshot_view(captured);
     calendar_affected = revision && identical &&
                         (calendar_candidate != 0 || rh_platform_calendar_affected(0, &captured_view));
-    quickapp_affected = revision && identical && new_declarations != 0;
+#if defined(RH_TARGET_N67) && RH_TARGET_N67
+    /* Do not commit a theme change if this UI lifetime has a different LRU.
+     * A new explicit revision also covers files replaced at unchanged paths. */
+    if (revision && (captured || candidate) && !rh_n67_cache_ready()) {
+        outcome = image_cache_error = -2015;
+        publish_result(signal, signal_size, outcome, 0, 0);
+        goto done;
+    }
+    icons_affected = revision && identical && (captured != 0 || calendar_error);
+#else
+    icons_affected = revision && identical && new_declarations != 0;
+#endif
     irq = rh_platform_lock();
     /* A nested activation may have requested a refresh during parsing. Never
      * replace its owner transaction, or publish against a changed generation. */
@@ -1161,6 +1224,9 @@ static int poll_control_file(const char *signal, uint32_t signal_size,
     irq = rh_platform_lock();
     if (revision) {
         config_error = calendar_config_error = 0;
+#if defined(RH_TARGET_N67) && RH_TARGET_N67
+        image_cache_error = 0;
+#endif
         old_declarations = quickapp_declarations;
         quickapp_declarations = new_declarations;
         new_declarations = 0;
@@ -1200,7 +1266,7 @@ static int poll_control_file(const char *signal, uint32_t signal_size,
         }
         /* An explicit same-map revision may replace icon bytes in place. Do not
          * silently acknowledge it without file-cache retirement/owner refresh. */
-        if (quickapp_affected) {
+        if (icons_affected) {
             cache_dropped = images_done = 0;
             calendar_done = calendar_affected ? 0u : 1u;
             refresh_previous_snapshot = 0;
@@ -1368,10 +1434,14 @@ static void watch_step(const struct canopus_context_v1 *ctx,
          * existing autonomous QuickApp watcher continues even if it stays. */
         poll_control_file(signal,signal_size,kind == RH_REQUEST_RELOAD);
     }
-    /* Date/language changes and missing-owner startup are independent of
-     * mapping revisions. Native firmware may rewrite its file at any time. */
+    /* The N67 launcher can replace a themed RAM image during its own new-day
+     * event or when rebuilding its list. Stock calendars need no polling. */
     irq = rh_platform_lock();
-    if (!refresh_pending && !new_status && calendar_started) {
+    if (!refresh_pending && !new_status && calendar_started
+#if defined(RH_TARGET_N67) && RH_TARGET_N67
+        && rh_calendar_pending()
+#endif
+    ) {
         /* Protect mapped caches as well as calendar-local ownership throughout
          * autonomous rendering. Nested activate can request a future refresh,
          * but must not retire source decoders before this render completes. */
@@ -1511,6 +1581,9 @@ static void rollback_initial_activation(void) {
     if (open_hook >= 0 && module_context->hook->is_hooked(
             module_context, (uintptr_t)open_hook_slot))
         (void)module_context->hook->uninstall(module_context, open_hook);
+#if defined(RH_TARGET_N67) && RH_TARGET_N67
+    rh_n67_remove_archive(module_context);
+#endif
     open_hook = -1;
     open_hook_slot = 0;
     active = active_snapshot;
@@ -1586,10 +1659,17 @@ static int32_t activate(const struct canopus_context_v1 *c) {
     if (valid && slot) observed = (uintptr_t)*slot;
     if (!configured || !valid) rc = -2008;
     else if (!slot || (observed != expected && *slot != rh_wrapper)) rc = -2009;
+#if defined(RH_TARGET_N67) && RH_TARGET_N67
+    else if (rh_n67_install_archive(c, &S, archive_resolve)) rc = -2010;
+#endif
     else {
         font_restart = S.installed && *slot != rh_wrapper;
-        if (install_open_hook(rh_platform_driver(), slot, rh_platform_original()))
+        if (install_open_hook(rh_platform_driver(), slot, rh_platform_original())) {
+#if defined(RH_TARGET_N67) && RH_TARGET_N67
+            if (!activated_once) rh_n67_remove_archive(c);
+#endif
             rc = -2010;
+        }
     }
     rh_platform_unlock(irq);
     startup_record("driver.valid", valid, 0, (uintptr_t)slot);
@@ -1711,8 +1791,8 @@ __attribute__((constructor)) static void rh_module_entry(
     canopus_module_descriptor.struct_size = sizeof(canopus_module_descriptor);
     canopus_module_descriptor.abi_major = CANOPUS_ABI_MAJOR;
     canopus_module_descriptor.abi_minor = CANOPUS_ABI_MINOR;
-#if RH_TARGET_O66
-    /* O66 retains native display and font owners across UI callbacks. */
+#if RH_TARGET_O66 || (defined(RH_TARGET_N67) && RH_TARGET_N67)
+    /* Never rebind live display owners or N67 archive handles after a UI restart. */
     canopus_module_descriptor.flags = 0;
 #else
     canopus_module_descriptor.flags = CANOPUS_FLAG_REACTIVATE_AFTER_UI_RESTART;

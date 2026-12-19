@@ -5,7 +5,9 @@
 #include "resource_hook_calendar_runtime.h"
 #include "resource_hook_calendar_native.h"
 #include "resource_hook_calendar_internal.h"
-#if RH_TARGET_O66
+#if defined(RH_TARGET_N67) && RH_TARGET_N67
+#include "n67_platform.inc"
+#elif RH_TARGET_O66
 #include "o66_platform.inc"
 #else
 /* LVGL v9 ports can differ in private layout as well as code addresses. */
@@ -1158,4 +1160,4 @@ int rh_platform_font_retarget(uint32_t index, const char *path) {
     (void)index; (void)path; return -1;
 }
 #endif /* RH_HAS_FONT_RELOAD */
-#endif /* RH_TARGET_O66 */
+#endif /* platform selection */

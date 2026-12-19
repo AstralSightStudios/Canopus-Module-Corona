@@ -93,6 +93,7 @@ static int32_t backend_control(void *cookie,uint32_t gen,uint32_t key,uint32_t o
     return 0;
 }
 static const struct canopus_ui_backend_v1 backend={sizeof(backend),2,0,(1u<<18)-1,backend_apply,backend_control};
+static const struct canopus_ui_backend_v1 *route_backend=&backend;
 static int32_t set_entry(const struct canopus_context_v1 *c,const struct canopus_ui_entry_v1 *e) {(void)c;entry=e;return 0;}
 static int32_t post(const struct canopus_context_v1 *c,canopus_ui_task_fn cb,void *cookie) {(void)c;(void)cookie;assert(!pending||pending==cb);pending=cb;return 0;}
 static int32_t close_page(const struct canopus_context_v1 *c) {(void)c;close_count++;entry->on_close(&context,0);return 0;}
@@ -106,19 +107,23 @@ static void resume_route(uint32_t r) {
     struct canopus_ui_context_v1 *previous=active_ui;
     struct canopus_ui_context_v1 *next=malloc(sizeof(*next));assert(next);
     entry->on_pause(&context,previous->committed.nodes[0].key/10000u,0);
-    assert(!canopus_ui_context_init(next,&backend,0,dispatch,0));
+    assert(!canopus_ui_context_init(next,route_backend,0,dispatch,0));
     active_ui=next;
     if(previous!=&ui) free(previous);
     assert(!entry->on_resume(&context,next,r,0));
 }
 static int32_t route_page(const struct canopus_context_v1 *c,uint32_t r) {
-    (void)c;assert(multi_page);assert(r<6);
+    (void)c;assert(multi_page);assert(r<entry->page_count);
     if(route_failure) return route_failure;
     routed_routes++;
     if(defer_route) pending_route=r+1u;else resume_route(r);
     return 0;
 }
-static int32_t publish_launcher(const struct canopus_context_v1 *c,const struct canopus_app_entry_v1 *e) {(void)c;assert(!strcmp(e->label,"Corona"));assert(e->icon);assert(!e->pages&&!e->page_count);return 0xCC;}
+static int32_t publish_launcher(const struct canopus_context_v1 *c,const struct canopus_app_entry_v1 *e) {
+    (void)c;assert(!strcmp(e->label,"Corona"));
+    assert(e->icon && !strcmp(e->icon,"/data/canopus/m.corona/assets/logo.bin"));
+    assert(!e->pages&&!e->page_count);return 0xCC;
+}
 static void resolution(const struct canopus_context_v1 *c,uint32_t *w,uint32_t *h) {(void)c;*w=width;*h=height;}
 static uint32_t clock_ms(const struct canopus_context_v1 *c) {(void)c;return 1000;}
 static int32_t timer_create(const struct canopus_context_v1 *c,uint32_t ms,int periodic,canopus_timer_callback_t cb,void *cookie) {
@@ -188,8 +193,13 @@ int rh_module_cancel_transfer(void) {
     if(!transfer_cancel_fn) return CANOPUS_SVC_ERR_UNSUPPORTED;
     cancels++;return transfer_cancel_fn();
 }
-int rh_manager_assets_install(const struct canopus_context_v1 *c) {(void)c;return 0;}
-int rh_manager_asset_ensure(enum rh_manager_asset a,const char **path) {(void)a;*path="/data/canopus/m.corona/assets/image.bin";return 0;}
+static uint32_t asset_installs,asset_requests;
+int rh_manager_assets_install(const struct canopus_context_v1 *c) {(void)c;asset_installs++;return 0;}
+int rh_manager_asset_ensure(enum rh_manager_asset a,const char **path) {
+    asset_requests++;
+    *path=a==RH_MANAGER_ASSET_LOGO?"/data/canopus/m.corona/assets/logo.bin":"/data/canopus/m.corona/assets/image.bin";
+    return 0;
+}
 const char *rh_manager_asset_path(enum rh_manager_asset a) {(void)a;return "/data/canopus/m.corona/assets/image.bin";}
 int rh_manager_data_create(const struct canopus_context_v1 *c,const struct rh_manager_data_hooks *h,struct rh_manager_data **out) {(void)c;(void)h;if(fail_create){*out=0;return -5;}*out=(struct rh_manager_data *)&context;return 0;}
 void rh_manager_data_destroy(struct rh_manager_data *d) {(void)d;}
@@ -300,12 +310,19 @@ static int32_t semantic_apply(void *cookie,const struct canopus_ui_snapshot_v1 *
         rows++;
     }
     assert(labels<=6u && rows<=25u && images<=2u && progress<=4u);
+    if(width==336) assert(!images && !progress);
     if(reject_apply) {reject_apply=0;return CANOPUS_UI_ERR_BACKEND;}
     applies++;
     return 0;
 }
 static const struct canopus_ui_backend_v1 semantic_backend={
     sizeof(semantic_backend),2,0,
+#if defined(RH_TARGET_N67) && RH_TARGET_N67
+    CANOPUS_UI_CAP_EXTENDED_COMPONENTS|CANOPUS_UI_CAP_STYLE|
+#ifdef CANOPUS_UI_CAP_TEXT_FLOW
+    CANOPUS_UI_CAP_TEXT_FLOW|
+#endif
+#endif
     CANOPUS_UI_CAP_NAVIGATION_HEADER,
     semantic_apply,0
 };
@@ -324,8 +341,20 @@ static int run_semantic_suite(struct rh_manager_data_hooks *hooks) {
     assert(!canopus_ui_context_init(active_ui,&semantic_backend,0,dispatch,0));
     assert(!rh_manager_ui_set_data_hooks(hooks));
     assert(!rh_manager_ui_register(&context));assert(!rh_manager_launcher_register(&context));
+#if defined(RH_TARGET_N67) && RH_TARGET_N67
+    /* A richer host must still use semantic controls, never the .043 assets. */
+    assert(entry->on_open(&context,active_ui,0)==CANOPUS_UI_ERR_UNSUPPORTED);
+    width=336;height=480;
+    assert(!canopus_ui_context_init(active_ui,&backend,0,dispatch,0));
+    assert(!entry->on_open(&context,active_ui,0));
+    assert_detail("立即重载","重载后重新打开应用列表");
+    entry->on_close(&context,0);
+    multi_page=1;route_backend=&semantic_backend;context.ui=&ui_api_multi;
+    assert(!canopus_ui_context_init(active_ui,&semantic_backend,0,dispatch,0));
+#endif
     assert(!entry->on_open(&context,active_ui,0));assert_route(0);
     assert_detail("正在工作","已加载3条规则");
+    if(width==336) assert_detail("立即重载","重载后重新打开应用列表");
     /* Home reload works via ACTIVATE without container buttons. */
     activate_text("立即重载");assert(reloads==1 && prepared==1);
     find_text("正在重载");
@@ -333,6 +362,7 @@ static int run_semantic_suite(struct rh_manager_data_hooks *hooks) {
     assert_detail("重载完成","更新2项资源");timer_fire(2000);find_text("正在工作");
     /* Resources pagination + move up/down priority + delete confirmation. */
     activate_text("资源管理");assert_route(1);find_text("── 停用分界线 ──");find_text("下一页");
+    if(width==336) assert(active_ui->committed.styles[find_key(1002)].foreground==CANOPUS_UI_COLOR_DISABLED);
     activate_text("下一页");find_text("上一页");
     activate_text("上一页");
     event(1002,CANOPUS_UI_EVENT_ACTIVATE,0,0,0,0);assert_route(2);
@@ -350,11 +380,20 @@ static int run_semantic_suite(struct rh_manager_data_hooks *hooks) {
     activate_text("确认取消");assert(cancels==1);assert_route(1);
     /* Mix & Select option pick with semantic rows. */
     back();assert_route(0);activate_text("混搭微调");assert_route(3);
+#ifdef CANOPUS_UI_CAP_TEXT_FLOW
+    if(width==336) {
+        uint16_t flow=active_ui->committed.styles[find_key(1002)].reserved;
+        assert(CANOPUS_UI_TEXT_FLOW_PRIMARY(flow)==3);
+        assert(CANOPUS_UI_TEXT_FLOW_OVERFLOW(flow)==CANOPUS_UI_TEXT_OVERFLOW_ELLIPSIS);
+    }
+#endif
     activate_text("下一页");activate_text("上一页");
     event(1002,CANOPUS_UI_EVENT_ACTIVATE,0,0,0,0);assert_route(4);
     activate_text("系统");assert(selected==1);assert_detail("系统","当前已选");
     host_back();assert_route(3);host_back();assert_route(0);host_back();assert(close_count==1);
-    puts("native UI 1028 semantic: passed");
+    if(multi_page) {assert(routed_routes==12);free(active_ui);active_ui=&ui;}
+    assert(asset_installs==1 && asset_requests==1);
+    puts(width==336?"native UI N67 semantic: passed":"native UI 1028 semantic: passed");
     return 0;
 }
 int main(int argc,char **argv) {

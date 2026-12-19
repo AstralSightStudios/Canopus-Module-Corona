@@ -7,7 +7,6 @@ import os
 from pathlib import Path
 import shutil
 import runpy
-import re
 import subprocess
 import sys
 import tempfile
@@ -18,12 +17,15 @@ ROOT = Path(__file__).resolve().parents[1]
 TARGET = 'xiaomi-band-11-4.100.155'
 TARGETS = runpy.run_path(str(ROOT / 'scripts/verify-payload.py'))['TARGETS']
 OPTIONS = runpy.run_path(str(ROOT / 'scripts/build_options.py'))
+N67_TARGET = OPTIONS['N67_TARGET']
 
 
 def firmware_test_commands(target, python):
     """Select only suites that actually support the exact requested AP."""
     if target not in TARGETS:
         raise ValueError(f'unsupported target: {target}')
+    if target == N67_TARGET:
+        return [('firmware_n67', [python, str(ROOT / 'tests/firmware_n67.py')])]
     if target == 'redmi-watch-6-3.100.043':
         return [(name, [python, str(ROOT / 'tests' / (name + '.py'))])
                 for name in ('firmware_p65', 'firmware_p65_features',
@@ -64,7 +66,9 @@ def main():
         diagnostics = OPTIONS['build_options'](targets, os.environ)
     except ValueError as error:
         parser.error(str(error))
-    module_manifest = tomllib.loads((ROOT / 'Canopus.toml').read_text())
+    n67 = N67_TARGET in targets
+    selected = OPTIONS['selected_manifest'](ROOT, targets)
+    module_manifest = tomllib.loads(selected)
     project_id = module_manifest['module']['id']
     module_version = module_manifest['module']['version']
     if len(set(targets)) != len(targets):
@@ -72,10 +76,12 @@ def main():
     output = args.output.absolute()
     if output.exists() or output.is_symlink():
         parser.error('output already exists; choose a new directory')
-    canopus = Path(os.environ.get('CANOPUS_ROOT') or ROOT.parent / 'Canopus-Private').resolve()
+    sdk_name = 'Canopus' if n67 else 'Canopus-Private'
+    canopus = Path(os.environ.get('CANOPUS_ROOT') or ROOT.parent / sdk_name).resolve()
     firmware_targets = ([target for target in targets if firmware_test_commands(target, 'python')]
                         if args.firmware_tests else [])
-    firmware_python = os.environ.get('FIRMWARE_PYTHON', str(canopus / 'build/band11-tests/bin/python'))
+    firmware_python = os.environ.get('FIRMWARE_PYTHON',
+        sys.executable if n67 else str(canopus / 'build/band11-tests/bin/python'))
     if firmware_targets and not shutil.which(firmware_python):
         parser.error('set FIRMWARE_PYTHON to a Python with the Canopus firmware-test dependencies')
     cli = os.environ.get('CANOPUS_CLI')
@@ -106,11 +112,14 @@ def main():
                 dict(os.environ, CANOPUS_ROOT=str(canopus)))
             env['RESOURCE_HOOK_TARGET'] = target
             env['RESOURCE_HOOK_PAYLOAD'] = str(payload)
-            run(f'{target}: Host sanitizers, ARM verifier and CMI2 payload',
+            host_checks = 'N67 host tests' if n67 else 'Host sanitizers'
+            run(f'{target}: {host_checks}, ARM verifier and CMI2 payload',
                 ['sh', str(ROOT / 'scripts/build-install-payload.sh'), target, str(payload)])
             run(f'{target}: Delivery identity and tamper rejection',
                 [sys.executable, str(ROOT / 'tests/test_delivery.py')])
             native_env = dict(env, RESOURCE_HOOK_TARGET=target)
+            if n67 and env.get('N67_CRPACK'):
+                native_env['N67_MAPPINGS'] = str(ROOT / 'build/n67-mappings.tsv')
             # Never inherit a different target's AP override in a multi bundle.
             if len(targets) > 1:
                 native_env.pop('RESOURCE_HOOK_FIRMWARE', None)
@@ -136,11 +145,6 @@ def main():
         package_name = f'{project_id}-{module_version}.canopus'
         with tempfile.TemporaryDirectory(prefix='canopus-project-', dir=stage) as temporary:
             project = Path(temporary)
-            selected, count = re.subn(r'(?ms)^\[targets\][^\n]*\n.*?(?=^\[|\Z)',
-                '[targets]\ninclude = ' + json.dumps(targets) + '\n',
-                (ROOT / 'Canopus.toml').read_text())
-            if count != 1:
-                raise RuntimeError('expected one [targets] table in Canopus.toml')
             manifest_path = project / 'Canopus.toml'
             manifest_path.write_text(selected)
             OPTIONS['stage_resources'](ROOT, project, module_manifest, targets)
@@ -158,26 +162,43 @@ def main():
             shutil.copytree(ROOT / name, source / name, ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
         # The native Manager asset generator needs these original PNG inputs.
         shutil.copytree(ROOT / 'assets/manager', source / 'assets/manager')
-        for name in ('Canopus.toml', 'README.md', '.gitignore'):
+        for name in ('Canopus.toml', 'README.md', '.gitignore', 'LICENSE'):
             shutil.copyfile(ROOT / name, source / name)
+        if n67:
+            summary = (
+                'Static test build only. Requires the matching N67 Canopus test ABI. '
+                'Device installation and runtime behavior are unverified.\n\n'
+                'Includes image path redirection, targeted LVGL v8 file cache invalidation, '
+                'a dynamic calendar with themed day and weekday text or the stock layout, '
+                'the semantic Manager and one launcher icon. Reopen the launcher after reload. '
+                'Forced redraw, font reload, backgrounds and QuickApp icons are unsupported.\n\n'
+                f'- {package_name} contains the N67 test module and its logo.\n'
+                '- See INSTALL.md for the exact firmware and test limits.\n'
+                '- payload/ contains the ELF, CMI2 receipt, package and verifier.\n'
+            )
+            shutil.copyfile(ROOT / 'targets' / N67_TARGET / 'README.md', stage / 'INSTALL.md')
+        else:
+            summary = (
+                'Font reload: legacy targets have user reports; .177/.179 are NOT_PROBED. '
+                'P65 font reload, native backgrounds, blur and calendar are included by default; device NOT_PROBED. '
+                'Supported targets include transactional font reload by default; GPU recovery and framework '
+                'restart safety remain unsupported. See validation.json target_features for exact support.\n\n'
+                '- Read INSTALL.md before installing or enabling.\n'
+                f'- {package_name}: install through AstroBox Canopus using native L2/CPC2.\n'
+                '- payload/: per-target ELF/CMI2, Canopus package, example mapping and verifier.\n'
+                '- Supervisor bootstrap is separate from module installation.\n'
+                '- The package includes the native Corona Manager and its built-in images; theme packs are separate.\n'
+            )
+            shutil.copyfile(ROOT / 'docs/INSTALL.md', stage / 'INSTALL.md')
+            shutil.copyfile(ROOT / 'docs/FONT_RELOAD.md', stage / 'FONT_RELOAD.md')
         (stage / 'README.md').write_text(
             f'# Resource Hook {module_version} integration delivery\n\n'
             f'Targets: {", ".join(targets)}. New artifact physical device: NOT_PROBED.\n\n'
-            'Font reload: legacy targets have user reports; .177/.179 are NOT_PROBED. '
-            'P65 font reload, native backgrounds, blur and calendar are included by default; device NOT_PROBED. '
-            'Supported targets include transactional font reload by default; GPU recovery and framework '
-            'restart safety remain unsupported. See validation.json target_features for exact support.\n\n'
-            '- Read INSTALL.md before installing or enabling.\n'
-            f'- {package_name}: install through AstroBox Canopus using native L2/CPC2.\n'
-            '- payload/: per-target ELF/CMI2, Canopus package, example mapping and verifier.\n'
-            '- Supervisor bootstrap is separate from module installation.\n'
-            '- The package includes the native Corona Manager and its built-in images; theme packs are separate.\n'
+            f'{summary}'
             '- source/: complete module sources; see source/README.md for build prerequisites.\n'
             '- evidence/: firmware lifecycle evidence and limitations.\n'
             '- validation.json and validation.log: checks run for this delivery.\n\n'
             'No automatic miwear restart, complete cache refresh or hardware-readiness claim.\n')
-        shutil.copyfile(ROOT / 'docs/INSTALL.md', stage / 'INSTALL.md')
-        shutil.copyfile(ROOT / 'docs/FONT_RELOAD.md', stage / 'FONT_RELOAD.md')
         evidence = stage / 'evidence'
         evidence.mkdir()
         for target in targets:
@@ -197,7 +218,7 @@ def main():
             'module_build_id': f'resource-hook-{module_version}',
             'receipt_format_version': 2,
             'delivery_format': 'canopus', 'package': package_name,
-            'transport': 'wearpacket-l2-cpc2',
+            'transport': 'NOT_PROBED' if n67 else 'wearpacket-l2-cpc2',
             'gpu_recovery': 'UNSUPPORTED', 'framework_restart_safety': 'UNSUPPORTED',
             'native_firmware_suites': {
                 target: [name for name, _ in firmware_test_commands(target, firmware_python)]
@@ -230,9 +251,12 @@ def main():
             raise RuntimeError('output appeared during build; refusing to overwrite')
         stage.rename(output)
     print(f'Release bundle (new artifacts NOT_PROBED): {output}')
-    print(f'Installable module: {output / package_name}')
+    print(('Static test package' if n67 else 'Installable module') + f': {output / package_name}')
     print(f'Archive: {output / archive.name}')
-    print('Font reload: enabled by default; P65/.177/.179 and new artifacts NOT_PROBED.')
+    if n67:
+        print('N67 static test ABI with mapped image cache invalidation and native dynamic calendar.')
+    else:
+        print('Font reload: enabled by default; P65/.177/.179 and new artifacts NOT_PROBED.')
     print('GPU recovery/restart safety unsupported; no device was modified.')
 
 

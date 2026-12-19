@@ -55,6 +55,9 @@ static int rule_ok(const struct rh_rule *r) {
     uint32_t a = length(r->source), b = length(r->destination);
     const char *package = rh_quickapp_package(r->source);
     if (!package && !valid(r->source)) return 0;
+#if defined(RH_TARGET_N67) && RH_TARGET_N67
+    if (!rh_n67_image_key(r->source, a)) return 0;
+#endif
     if (package && !system_destination(r->destination) &&
         (b < 4u || rh_key_compare(r->destination+b-4u, 4u, ".bin", 4u))) return 0;
     /* System means leave the exact file on its original firmware path. */
@@ -182,6 +185,9 @@ int rh_resolve_view(const struct rh_mapping_view *view, const char *path,
                     char out[RH_PATH]) {
     uint32_t i, selected = RH_RULES, best = 0, n = length(path), dst, j;
     if (!view || !out || !valid_length(path, n) || view->count > RH_RULES) return -1;
+#if defined(RH_TARGET_N67) && RH_TARGET_N67
+    if (!rh_n67_image_key(path, n) || path[n-1u]=='/') return 0;
+#endif
     if (view->snapshot) {
         if (view->rules || view->count != view->snapshot->count ||
             !snapshot_header_ok(view->snapshot)) return -1;
@@ -252,7 +258,12 @@ int rh_posix_open_view(struct rh_state *s, const struct rh_mapping_view *view,
     for (i = 0; i <= n; i++) absolute[i+1] = path[i];
     if (rh_resolve_view(view, absolute, mapped) == 1) {
         result = s->original(driver, mapped+1, mode);
+#if defined(RH_TARGET_N67) && RH_TARGET_N67
+        uint32_t size;
+        if (result > 0 && rh_n67_check_image(result, absolute, &size)) {
+#else
         if (result != 0 && result != -1) {
+#endif
             if (s->redirected != UINT32_MAX) s->redirected++;
             return result;
         }

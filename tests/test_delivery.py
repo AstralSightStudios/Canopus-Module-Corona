@@ -15,6 +15,7 @@ import unittest
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
+N67 = 'xiaomi-band-9-pro-3.1.190'
 TARGET = os.environ.get('RESOURCE_HOOK_TARGET', 'xiaomi-band-11-4.100.139')
 PAYLOAD = Path(os.environ.get('RESOURCE_HOOK_PAYLOAD',
     ROOT / 'build/payload-0.3.2' / TARGET))
@@ -55,6 +56,7 @@ class FirmwareSelection(unittest.TestCase):
                 self.assertEqual(suites['firmware_calendar'][-2:], ['--target', target])
 
     def test_new_targets_have_no_unrelated_firmware_suites(self):
+        self.assertEqual(set(self.suites(N67)), {'firmware_n67'})
         self.assertEqual(self.suites('xiaomi-band-11-4.100.177'), {})
         self.assertEqual(self.suites('xiaomi-band-10-3.1.28'), {})
         self.assertEqual(self.suites('xiaomi-band-10-3.1.33'), {})
@@ -178,8 +180,14 @@ class Delivery(unittest.TestCase):
                              (PAYLOAD / 'resource-hook.elf').read_bytes())
             self.assertEqual(archive.extractfile(f'receipts/{TARGET}.cmi').read(),
                              (PAYLOAD / 'receipt.bin').read_bytes())
-            manifest = tomllib.loads((ROOT / 'Canopus.toml').read_text())
-            for relative in manifest.get('resources', {}).get('files', []):
+            if TARGET == N67:
+                files = ['build/manager-resources-v8/logo.bin']
+                self.assertEqual([entry.name for entry in archive.getmembers()
+                                  if entry.isfile() and entry.name.startswith('resources/')],
+                                 ['resources/common/logo.bin'])
+            else:
+                files = tomllib.loads((ROOT / 'Canopus.toml').read_text())['resources']['files']
+            for relative in files:
                 resource = ROOT / relative
                 self.assertEqual(archive.extractfile('resources/common/' + resource.name).read(),
                                  resource.read_bytes())
@@ -195,11 +203,23 @@ class Delivery(unittest.TestCase):
         self.assertEqual(metadata['version'], manifest['module']['version'])
         self.assertEqual(metadata['physical_device'], 'NOT_PROBED')
         p65 = TARGET == 'redmi-watch-6-3.100.043'
-        self.assertEqual(metadata['font_reload_device_status'],
-                         'NOT_PROBED' if p65 or TARGET.endswith(('4.100.177', '4.100.179', '3.1.28', '3.1.33')) else 'USER_REPORTED_PASS')
+        if TARGET == N67:
+            self.assertFalse(metadata['font_reload'])
+            self.assertEqual(metadata['font_reload_device_status'], 'UNSUPPORTED')
+            self.assertEqual(metadata['background_targets'], [])
+            self.assertEqual(metadata['background_device_status'], 'UNSUPPORTED')
+            self.assertTrue(metadata['target_features'][TARGET]['static_test_abi'])
+            self.assertTrue(metadata['target_features'][TARGET]['calendar'])
+            self.assertEqual(metadata['target_features'][TARGET]['calendar_mode'],
+                             'themed_text_or_stock_v8')
+            self.assertTrue(metadata['target_features'][TARGET]['custom_calendar_layout'])
+            self.assertFalse(metadata['target_features'][TARGET]['quickapp_icons'])
+        else:
+            self.assertTrue(metadata['font_reload'])
+            self.assertEqual(metadata['font_reload_device_status'],
+                             'NOT_PROBED' if p65 or TARGET.endswith(('4.100.177', '4.100.179', '3.1.28', '3.1.33')) else 'USER_REPORTED_PASS')
         self.assertEqual(metadata['receipt_format_version'], 2)
         self.assertEqual(metadata['format'], 'elf-cmi2')
-        self.assertTrue(metadata['font_reload'])
         if p65 or TARGET in ('xiaomi-band-10-3.1.28', 'xiaomi-band-10-3.1.33'):
             self.assertEqual(metadata['target_features'][TARGET], {
                 'font_reload': True, 'native_backgrounds': True,
@@ -220,11 +240,13 @@ class Delivery(unittest.TestCase):
                          metadata['receipt_module_version'])
 
     def test_font_docs_evidence_and_recursive_checksums(self):
-        self.assertTrue((PAYLOAD / 'FONT_RELOAD.md').is_file())
+        self.assertEqual((PAYLOAD / 'FONT_RELOAD.md').is_file(), TARGET != N67)
         source = ROOT / 'targets' / TARGET
         expected = [item for item in source.iterdir()
                     if item.is_file() and item.suffix in ('.json', '.md')]
-        if TARGET != 'redmi-watch-6-3.100.043' and not TARGET.endswith(('4.100.177', '4.100.179', '3.1.28', '3.1.33')):
+        if TARGET == N67:
+            self.assertEqual((PAYLOAD / 'INSTALL.md').read_bytes(), (source / 'README.md').read_bytes())
+        elif TARGET != 'redmi-watch-6-3.100.043' and not TARGET.endswith(('4.100.177', '4.100.179', '3.1.28', '3.1.33')):
             self.assertTrue(any(item.name.startswith('font-reload') for item in expected))
         for item in expected:
             self.assertEqual((PAYLOAD / 'evidence' / item.name).read_bytes(), item.read_bytes())
@@ -234,7 +256,7 @@ class Delivery(unittest.TestCase):
             with self.subTest(file=name):
                 self.assertEqual(hashlib.sha256((PAYLOAD / name).read_bytes()).hexdigest(), digest)
         self.assertIn('  evidence/', checksums)
-        self.assertIn('  FONT_RELOAD.md', checksums)
+        self.assertEqual('  FONT_RELOAD.md' in checksums, TARGET != N67)
 
     def test_existing_output_is_never_overwritten(self):
         marker = self.directory / 'keep'
