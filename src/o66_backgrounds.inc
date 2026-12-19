@@ -1,4 +1,4 @@
-/* O66 3.1.28 native surfaces and event-driven blur, adapted from Magic
+/* O66 3.1.28 and 3.1.33 native surfaces and event-driven blur, adapted from Magic
  * 6ac3b1a (AGPL-3.0). Configuration and file handles belong to Corona. */
 #define VIEW_W 212u
 #define VIEW_H 520u
@@ -23,13 +23,13 @@ struct o66_bg_guard {
     void (*deleted)(void *, void *);
     void *cookie;
 };
-enum { RH_BG_FACE_DRAWN = 1, RH_BG_PANEL_MOVED = 2 };
+enum { O66_DELETE = 35, O66_RENDER_START = 53 };
 #define O66_BLUR_WIDTH 48u
 #define O66_BLUR_HEIGHT 123u
 #define O66_BLUR_SCRATCH_BYTES (O66_BLUR_WIDTH * O66_BLUR_HEIGHT * 6u)
 
-_Static_assert(O66_BLUR_WIDTH * O66_BLUR_HEIGHT * 3u >= 256u * 7u * sizeof(uint16_t),
-               "box-pass scratch must fit two expanded rows and the coordinate map");
+_Static_assert(O66_BLUR_WIDTH * O66_BLUR_HEIGHT * 3u >= 256u * 7u * sizeof(uint16_t) + 512u,
+               "box-pass scratch must fit two expanded rows, coordinates and color tables");
 
 /* Sliding windows preserve the old three box passes and edge rounding. */
 static void box_line(const uint8_t *in, uint8_t *out, unsigned n, unsigned step) {
@@ -65,9 +65,8 @@ static void expand_row(const uint8_t *in, uint16_t *out, const uint16_t *map, un
             in[x0 * 3u + c] * (256u - dx) + in[x1 * 3u + c] * dx);
     }
 }
-static int o66_blur_rgb565_update(uint16_t *pixels, unsigned stride, unsigned width,
-                         unsigned height, void *scratch,
-                         uint64_t *signature, const uint64_t *previous) {
+static void o66_blur_rgb565_update(uint16_t *pixels, unsigned stride, unsigned width,
+                                   unsigned height, void *scratch) {
     enum { W = O66_BLUR_WIDTH, H = O66_BLUR_HEIGHT };
     uint8_t *low = scratch, *tmp = low + W * H * 3u;
     uint16_t *rows[2] = {(uint16_t *)tmp, (uint16_t *)tmp + width * 3u};
@@ -88,13 +87,6 @@ static int o66_blur_rgb565_update(uint16_t *pixels, unsigned stride, unsigned wi
         for (xx = 0; xx < 3u; xx++) low[(y * W + x) * 3u + xx] =
             (uint8_t)((sum[xx] + count / 2u) / count);
     }
-    if (signature) {
-        uint64_t hash = UINT64_C(14695981039346656037) ^ ((width << 16) | height);
-        for (x = 0; x < W * H * 3u; x++)
-            hash = (hash ^ low[x]) * UINT64_C(1099511628211);
-        *signature = hash;
-        if (previous && *previous == hash) return 2;
-    }
     blur_rgb888(low, tmp);
     /* Reuse the finished box-pass scratch. Horizontal interpolation is shared
      * across output scanlines; rounding still occurs only after both axes. */
@@ -106,6 +98,14 @@ static int o66_blur_rgb565_update(uint16_t *pixels, unsigned stride, unsigned wi
         if (fx < 0) fx = 0;
         if (fx > (W - 1) * 256) fx = (W - 1) * 256;
         map[x] = (uint16_t)fx;
+    }
+    /* Reuse the rest of the box-pass workspace for exact darkening and
+     * quantization. Avoid six divisions per output pixel. */
+    uint8_t *q5 = (uint8_t *)(map + width), *q6 = q5 + 256;
+    for (x = 0; x < 256u; x++) {
+        unsigned v = (x * 60u + 50u) / 100u;
+        q5[x] = (uint8_t)((v * 31u + 127u) / 255u);
+        q6[x] = (uint8_t)((v * 63u + 127u) / 255u);
     }
     for (y = 0; y < height; y++) {
         unsigned sy = y < top ? 0u : y - top, y0, y1, dy, a, b;
@@ -125,31 +125,24 @@ static int o66_blur_rgb565_update(uint16_t *pixels, unsigned stride, unsigned wi
         }
         a = cached[0] == y0 ? 0u : 1u; b = cached[0] == y1 ? 0u : 1u;
         for (x = 0; x < width; x++) {
-            unsigned c, rgb[3];
-            for (c = 0; c < 3u; c++) {
-                unsigned value = (rows[a][x * 3u + c] * (256u - dy) +
-                                  rows[b][x * 3u + c] * dy + 32768u) >> 16;
-                rgb[c] = (value * 60u + 50u) / 100u;
-            }
-            pixels[y * stride + x] = (uint16_t)(
-                (((rgb[0] * 31u + 127u) / 255u) << 11) |
-                (((rgb[1] * 63u + 127u) / 255u) << 5) |
-                ((rgb[2] * 31u + 127u) / 255u));
+            const uint16_t *p = rows[a] + x * 3u, *q = rows[b] + x * 3u;
+            unsigned r = (p[0] * (256u - dy) + q[0] * dy + 32768u) >> 16;
+            unsigned g = (p[1] * (256u - dy) + q[1] * dy + 32768u) >> 16;
+            unsigned b5 = (p[2] * (256u - dy) + q[2] * dy + 32768u) >> 16;
+            pixels[y * stride + x] = (uint16_t)((q5[r] << 11) | (q6[g] << 5) | q5[b5]);
         }
     }
-    return 1;
 }
 
-/* O66NFC 3.1.28 LVGL v9. Draw on the current layer with 32-bit screen
- * coordinates; snapshots and styles retain their native owners until fenced. */
-
-#define N(a,t) ((t)(uintptr_t)(a))
+#ifndef O66_PTR
+#define O66_PTR(a) ((void *)(uintptr_t)(a))
+#endif
 #define CONTROL_CENTER_SLOT RH_LB_CONTROL_PRESENTER_SLOT
 #define WIDGET_PAGE_CLASS RH_LB_FONT_FALLBACK
 #define WIDGET_PAGE_ALT_CLASS RH_LB_OBJECT_CLASS
 static uint32_t object_word(const void *p,unsigned n) { return *(const volatile uint32_t *)((const uint8_t *)p+n); }
-static void *ptr(const void *p,unsigned n) { return (void *)(uintptr_t)object_word(p,n); }
-static void *native_slot(uint32_t a) { return *(void *volatile *)(uintptr_t)a; }
+static void *ptr(const void *p,unsigned n) { return O66_PTR(object_word(p,n)); }
+static void *native_slot(uint32_t a) { return O66_PTR(word(a)); }
 static int deleting(void *p) { return ((const uint8_t *)p)[51]&16u; }
 static unsigned children(void *p) {
     const uint8_t *s=ptr(p,8);
@@ -174,36 +167,54 @@ static void deleted(void *e) {
 static int o66_bg_guard(void *p,struct o66_bg_guard *g) {
     return N(RH_LB_OBJECT_EVENT_ADD,void *(*)(void *,void (*)(void *),unsigned,void *))(p,deleted,35u,g)!=0;
 }
-static void *watched_face,*identity_face;
-static uintptr_t identity_engine,identity_selection;
-static uint32_t epoch;
-static unsigned activity, snapshotting;
-static void *live_face;
-static void face_deleted(void *cookie,void *p) {
-    (void)cookie;
-    if(watched_face==p) watched_face=0;
-    if(identity_face==p) identity_face=0;
-    if(live_face==p) live_face=0;
+/* UI-owned state. A draw callback never keeps a snapshot pointer of its own.
+ * Invalidating the publication also hides it from all four surfaces. */
+static void *watched_face, *blur, *scratch;
+static uint32_t identity_engine, identity_selection, generation, display;
+static unsigned blur_requested, shown, pending, armed, retries, busy, valid, wake;
+static int screen_state = -1;
+
+static void invalidate_face(void) {
+    ++generation;
+    valid = 0;
 }
 static void face_event(void *e) {
-    void *p=ptr(e,0);
-    unsigned code=*(const uint16_t *)((const uint8_t *)e+8)&0x7fffu;
-    if(p!=watched_face || p!=ptr(e,4)) return;
-    if(code==35) {
-        face_deleted(0,p);
-        activity&=~RH_BG_FACE_DRAWN;
-    } else if(code==23 && !snapshotting) activity|=RH_BG_FACE_DRAWN;
+    if (ptr(e, 0) == watched_face && ptr(e, 4) == watched_face &&
+        (*(const uint16_t *)((const uint8_t *)e + 8) & 0x7fffu) == O66_DELETE) {
+        watched_face = 0;
+        invalidate_face();
+    }
+}
+static void unwatch_face(void) {
+    /* A slot can temporarily clear without deleting the object. Remove only
+     * our dedicated listener before a later rebind to the same live root. */
+    if (!watched_face) return;
+    N(RH_LB_OBJECT_EVENT_REMOVE, int (*)(void *, void (*)(void *)))(watched_face, face_event);
+    watched_face = 0;
+    invalidate_face();
+}
+static void observe_face(void) {
+    uint32_t engine = word(RH_LB_WATCHFACE_CACHE), selection = word(RH_LB_MAIN_LIST);
+    if (watched_face && watched_face != native_slot(RH_LB_WATCHFACE_ROOT)) {
+        /* Observer removal belongs to the timer, outside event dispatch. */
+        if (valid) invalidate_face();
+    }
+    if (identity_engine != engine || identity_selection != selection) {
+        identity_engine = engine;
+        identity_selection = selection;
+        invalidate_face();
+    }
 }
 static unsigned budget;
 static void scan(void *p,unsigned depth,void (*found)(void *,unsigned)) {
     uint32_t cls;
     if(!p || depth>24 || !budget || deleting(p)) return;
     budget--;
-    if(p==native_slot(RH_LB_WATCHFACE_ROOT)) {
-        live_face=p;
-        if(watched_face!=p &&
-           N(RH_LB_OBJECT_EVENT_ADD,void *(*)(void *,void (*)(void *),unsigned,void *))(p,face_event,0,0))
-            watched_face=p;
+    if (blur_requested && !watched_face && p == native_slot(RH_LB_WATCHFACE_ROOT) &&
+        N(RH_LB_OBJECT_EVENT_ADD, void *(*)(void *, void (*)(void *), unsigned, void *))(
+            p, face_event, O66_DELETE, 0)) {
+        watched_face = p;
+        invalidate_face();
     }
     if(p==native_slot(RH_LB_MAIN_ROOT_SLOT) || p==native_slot(RH_LB_MORE_ROOT_SLOT)) found(p,RH_O66_LAUNCHER);
     else if(p==native_slot(RH_LB_MAIN_OWNER)) found(p,RH_O66_NOTIFICATIONS);
@@ -217,7 +228,6 @@ static void scan(void *p,unsigned depth,void (*found)(void *,unsigned)) {
 }
 static void o66_bg_discover(void (*found)(void *,unsigned)) {
     uint32_t d,prev=0;unsigned count=0;
-    live_face=0;
     /* The LVGL list stores node size, head and tail in consecutive words.
      * Derive the head from the same list as the font reload boundary. */
     if(word(RH_FW_FR_DISPLAY_LIST)!=RH_FW_DISPLAY_NODE_SIZE) return;
@@ -230,7 +240,7 @@ static void o66_bg_discover(void (*found)(void *,unsigned)) {
         if(!screens || n>64 || (screens&3u) || !ram(screens,n*4u)) continue;
         for(unsigned i=0;i<n && budget;i++) {
             uint32_t root=word(screens+i*4u);
-            if(!(root&3u) && ram(root,52u)) scan((void *)(uintptr_t)root,0,found);
+            if(!(root&3u) && ram(root,52u)) scan(O66_PTR(root),0,found);
         }
     }
 }
@@ -248,10 +258,8 @@ static void o66_bg_covers(void *p,void (*visit)(void *)) {
 struct token {
     uint32_t style[3];
     void *owner;
-    const void *source;
     struct o66_bg_guard *guard;
-    unsigned used,dead,fixed,positioned;
-    int32_t x,y;
+    unsigned used,dead,fixed;
 };
 static struct token tokens[32];
 static uint32_t transparent[3];
@@ -291,14 +299,16 @@ static void event(void *e) {
     struct token *t=ptr(e,12);
     unsigned code=*(const uint16_t *)((const uint8_t *)e+8)&0x7fffu;
     if(!t || !t->used || ptr(e,0)!=t->owner || ptr(e,4)!=t->owner) return;
-    if(code==20 && t->fixed) { /* v9 cover check: force this ancestor into redraw. */
-        uint32_t *cover=ptr(e,16);if(cover) *cover=2;return;
-    }
-    if(code==23 && t->fixed) {
-        const int32_t *a=(const int32_t *)((const uint8_t *)t->owner+28);
-        if(t->positioned && (t->x!=a[0] || t->y!=a[1])) activity|=RH_BG_PANEL_MOVED;
-        t->positioned=1;t->x=a[0];t->y=a[1];
-        draw(ptr(e,16),t->source,a);return;
+    if (t->fixed && valid && !busy) {
+        if (code == 20) {
+            uint32_t *cover = ptr(e,16);
+            if (cover) *cover = 2;
+            return;
+        }
+        if (code == 23) {
+            draw(ptr(e,16), blur, (const int32_t *)((const uint8_t *)t->owner+28));
+            return;
+        }
     }
     if(code!=35) return;
     t->owner=0;t->dead=1;
@@ -316,7 +326,7 @@ static void *o66_bg_image(void *p,const void *source,struct o66_bg_guard *g,int 
     if(styles(p)>=63) return 0;
     for(i=0;i<32 && tokens[i].used;i++) {}
     if(i==32) return 0;
-    struct token *t=&tokens[i];t->used=1;t->dead=0;t->owner=p;t->source=source;t->guard=g;t->fixed=fixed;t->positioned=0;
+    struct token *t=&tokens[i];t->used=1;t->dead=0;t->owner=p;t->guard=g;t->fixed=fixed;
     N(RH_LB_STYLE_INIT,void (*)(void *))(t->style);
     N(RH_LB_STYLE_SET_PROP,void (*)(void *,unsigned,uint32_t))(t->style,40,fixed ? 0u : (uint32_t)(uintptr_t)source);
     N(RH_LB_STYLE_SET_PROP,void (*)(void *,unsigned,uint32_t))(t->style,41,255);
@@ -326,14 +336,6 @@ static void *o66_bg_image(void *p,const void *source,struct o66_bg_guard *g,int 
     }
     if(!attach(p,t->style)) { o66_bg_delete(t);return 0; }
     return t;
-}
-static void o66_bg_image_update(void *handle,const void *source) {
-    struct token *t=handle;
-    if(!t->used || !t->owner || !t->fixed) return;
-    t->source=source;
-    const int32_t *a=(const int32_t *)((const uint8_t *)t->owner+28);
-    if(a[0]<212 && a[2]>=0 && a[1]<520 && a[3]>=0 && visible(t->owner))
-        N(RH_O66_INVALIDATE,void (*)(void *))(t->owner);
 }
 static void o66_bg_delete(void *handle) {
     struct token *t=handle;
@@ -355,51 +357,22 @@ static void o66_bg_opacity(void *p,int apply) {
     if(apply) (void)attach(p,transparent);
     else N(RH_LB_OBJECT_REMOVE_STYLE,void (*)(void *,void *,uint32_t,uint32_t))(p,transparent,0,0);
 }
-static int source_visible(void) {
-    const int32_t *a;
-    if(!live_face || live_face!=watched_face || !visible(live_face) || !full(live_face)) return 0;
-    a=(const int32_t *)((const uint8_t *)live_face+28);
-    return !a[0] && !a[1];
-}
-static void *o66_bg_snapshot(void) {
-    if(!source_visible()) return 0;
-    snapshotting=1;
-    void *result=N(RH_CN_SNAPSHOT,void *(*)(void *,unsigned))(live_face,18);
-    snapshotting=0;
-    return result;
-}
-static unsigned o66_bg_take_activity(void) {
-    unsigned result=activity;
-    activity=0;
-    return result;
-}
-static uintptr_t o66_bg_source(void) {
-    uintptr_t engine,selection;
-    if(!source_visible()) return 0;
-    engine=(uintptr_t)native_slot(RH_LB_WATCHFACE_CACHE);selection=(uintptr_t)native_slot(RH_LB_MAIN_LIST);
-    if(identity_face!=live_face || identity_engine!=engine || identity_selection!=selection) {
-        if(!++epoch) ++epoch;
-        identity_face=live_face;identity_engine=engine;identity_selection=selection;
-    }
-    return epoch;
-}
 static int o66_bg_fence(void) { return N(RH_CN_GPU_FINISH,int (*)(void))(); }
 static void o66_bg_release(void *p) { N(RH_CN_SNAPSHOT_FREE,void (*)(void *))(p); }
-static int o66_bg_filter(void *p,uint64_t *signature,const uint64_t *previous) {
+static int o66_bg_filter(void *p) {
     unsigned w=*(const uint16_t *)((const uint8_t *)p+4),h=*(const uint16_t *)((const uint8_t *)p+6);
     unsigned stride=*(const uint16_t *)((const uint8_t *)p+8),size=object_word(p,12);
-    uint16_t *pixels=ptr(p,16);void *scratch;
+    uint16_t *pixels=ptr(p,16);
     if((object_word(p,0)&65535u)!=(25u|(18u<<8)) || w<212 || h<520 || w>256 || h>564 ||
-        w-212!=h-520 || ((w-212)&1u) || stride<w*2 || stride>512 || size<stride*h || !pixels) return 0;
-    scratch=rh_platform_alloc(O66_BLUR_SCRATCH_BYTES);
+        w-212!=h-520 || ((w-212)&1u) || stride<w*2 || stride>512 || (stride&1u) ||
+        size<stride*h || !pixels || ((uintptr_t)pixels&1u)) return 0;
+    if(!scratch) scratch=rh_platform_alloc(O66_BLUR_SCRATCH_BYTES);
     if(!scratch) return 0;
     /* Match the native GPU-to-CPU readback boundary before touching pixels. */
     typedef void (*readback_fn)(void *,uint32_t,unsigned,unsigned);
     readback_fn readback=(readback_fn)native_slot(RH_LB_FR_DRAW_SLOT);
     if(readback) readback(pixels,size,18,0);
-    int result=o66_blur_rgb565_update(pixels,stride/2,w,h,scratch,signature,previous);
-    rh_platform_free(scratch);
-    if(result!=1) return result;
+    o66_blur_rgb565_update(pixels,stride/2,w,h,scratch);
     /* Native VG command submission uses this bounded cache operation. */
     for(unsigned offset=0;offset<stride*h;offset+=0x8000u)
         N(RH_CN_VG_CACHE_SUBMIT,void (*)(void *,unsigned))((uint8_t *)pixels+offset,stride*h-offset);
@@ -424,12 +397,7 @@ struct cover {
 static struct surface surfaces[ROOTS];
 static struct cover covers[COVERS];
 static struct rh_backgrounds current;
-static void *blur, *retired, *quarantine;
-static int screen_state = -1;
-static uintptr_t last_source;
-static uint64_t last_signature;
-static unsigned blur_requested, retry_ticks;
-static int face_dirty;
+static unsigned rescan;
 
 static void copy_config(struct rh_backgrounds *out, const struct rh_backgrounds *in) {
     unsigned i, n;
@@ -497,7 +465,10 @@ static int configured(const struct rh_backgrounds *c) {
 }
 static void root_deleted(void *cookie, void *object) {
     struct surface *s = cookie;
-    if (s->root == object) s->root = 0;
+    if (s->root == object) {
+        s->root = 0;
+        rescan = 0;
+    }
     /* The adapter receives the same root DELETE and clears the style handle. */
 }
 static void image_deleted(void *cookie, void *object) {
@@ -546,9 +517,9 @@ static void discover(void *root, unsigned kind) {
     s->kind = kind;
     if (!path[0]) return;
     if (!s->image) {
-        const void *source = rh_background_is_blur(path) ? blur : (const void *)path;
-        if (!source) return;
-        s->image = o66_bg_image(root, source, &s->image_guard, rh_background_is_blur(path));
+        /* Install the draw observer before the first entry. Fixed draws
+         * resolve the current publication at draw time. */
+        s->image = o66_bg_image(root, path, &s->image_guard, rh_background_is_blur(path));
         if (!s->image) return;
     }
     o66_bg_covers(root, make_transparent);
@@ -567,80 +538,174 @@ static void detach(void) {
         o66_bg_opacity(covers[i].object, 0); covers[i].applied = 0;
     }
 }
+/* A failed GPU fence pins the one descriptor, including a failed capture.
+ * No new snapshot is allocated until the old one can be safely released. */
 static int reap(void) {
-    if (!retired && !quarantine) return 1;
+    if (!blur || valid) return 1;
     if (o66_bg_fence()) return 0;
-    if (retired) o66_bg_release(retired);
-    if (quarantine) o66_bg_release(quarantine);
-    retired = quarantine = 0;
+    void *old = blur;
+    blur = 0;
+    o66_bg_release(old);
     return 1;
 }
+
+static unsigned visible_panels(void) {
+    unsigned mask = 0;
+    for (unsigned i = 0; i < ROOTS; ++i) {
+        struct surface *s = &surfaces[i];
+        unsigned bit = 1u << s->kind;
+        if (!s->root || !s->image || !(blur_requested & bit) || (mask & bit)) continue;
+        const int32_t *a = (const int32_t *)((const uint8_t *)s->root + 28);
+        if (a[0] >= 212 || a[1] >= 520 || a[2] < 0 || a[3] < 0 || !visible(s->root)) continue;
+        int32_t clip[4] = {0, 0, 211, 519};
+        if (N(RH_LB_VISIBLE_AREA, int (*)(void *, int32_t *))(s->root, clip)) mask |= bit;
+    }
+    return mask;
+}
+
+static int face_ready(void) {
+    return watched_face && watched_face == native_slot(RH_LB_WATCHFACE_ROOT) &&
+           identity_engine && identity_selection && full(watched_face) && visible(watched_face);
+}
+
+static void render_entry(uint32_t d) {
+    observe_face();
+    unsigned mask = visible_panels();
+    unsigned entered = mask & ~shown;
+    shown = mask;
+    pending &= mask;
+    if (!mask) valid = 0;
+    if (entered) {
+        /* Re-entering always samples again, even if the firmware recycled
+         * all three face pointers. Multiple panels share one frame. */
+        valid = 0;
+        pending = entered;
+        armed = 1;
+        retries = 2;
+    }
+    if (!pending || !armed || !screen_state) return;
+    /* The native snapshot draws the root in its own coordinates, including
+     * when the page transition has already translated its origin. */
+    if (!face_ready()) return;
+    uint32_t before = generation;
+    armed = 0;
+    if (!reap() || before != generation || d != display || !face_ready()) return;
+    blur = N(RH_CN_SNAPSHOT, void *(*)(void *, unsigned))(watched_face, 18);
+    if (!blur || o66_bg_fence()) return;
+    observe_face();
+    if (before != generation || d != display || d != o66_display() ||
+        !face_ready() || !o66_bg_filter(blur)) return;
+    observe_face();
+    if (before != generation || d != display || d != o66_display() || !face_ready()) return;
+    valid = 1;
+    pending = 0;
+}
+
+static void display_event(void *e) {
+    uint32_t d = object_word(e, 0);
+    unsigned code = *(const uint16_t *)((const uint8_t *)e + 8) & 0x7fffu;
+    if (!d || d != display || d != object_word(e, 4)) return;
+    if (code == O66_DELETE) {
+        display = shown = pending = wake = 0;
+        invalidate_face();
+        rescan = 0;
+        return;
+    }
+    if (code != O66_RENDER_START || !blur_requested || busy ||
+        d != o66_display() || o66_rendering(d)) return;
+    /* Both firmwares send 53 after layout and before setting the rendering
+     * flag. The draw callbacks below use the publication in this same frame. */
+    busy = 1;
+    render_entry(d);
+    busy = 0;
+}
+
+/* The o66 binding is lv_event_add(list, ...), not a display wrapper. A
+ * resident observer stays dormant while disabled and dies with its display. */
+static void watch_display(void) {
+    uint32_t d = o66_display();
+    if (display == d) return;
+    shown = pending = 0;
+    invalidate_face();
+    display = 0;
+    if (!d) return;
+    uint32_t list = d + RH_FW_DISPLAY_EVENT_LIST_OFFSET;
+    uint32_t count = word(list + 4u), items = word(list);
+    if (count > 256u || (count && ((items & 3u) || !ram(items, count * 4u)))) return;
+    for (unsigned i = 0; i < count; ++i) {
+        uint32_t item = word(items + i * 4u);
+        if (ram(item, 12u) && !(item & 3u) &&
+            word(item) == (uint32_t)(uintptr_t)display_event) {
+            display = d;
+            return;
+        }
+    }
+    N(RH_LB_DISPLAY_EVENT_ADD, void (*)(uint32_t, void (*)(void *), unsigned, void *))(
+        list, display_event, 0x8000u, 0);
+    if (word(list + 4u) == count + 1u) display = d;
+}
+
+/* Root slot changes and DELETE bypass the periodic sweep. Keep a slower
+ * fallback for widgets and cover children without their own global slots. */
+static void maintain_bindings(void) {
+    static uint32_t roots[5];
+    const uint32_t slots[] = {RH_LB_MAIN_ROOT_SLOT, RH_LB_MORE_ROOT_SLOT,
+        RH_LB_MAIN_OWNER, CONTROL_CENTER_SLOT, RH_LB_WATCHFACE_ROOT};
+    for (unsigned i = 0; i < 5u; ++i) {
+        uint32_t root = word(slots[i]);
+        if (roots[i] != root) { roots[i] = root; rescan = 0; }
+    }
+    if (watched_face && watched_face != native_slot(RH_LB_WATCHFACE_ROOT)) {
+        unwatch_face();
+        rescan = 0;
+    }
+    if (rescan) { --rescan; return; }
+    rescan = 4;
+    o66_bg_discover(discover);
+    if (blur_requested && !watched_face) rescan = 0;
+}
+
 int rh_platform_backgrounds_commit(const struct rh_backgrounds *candidate) {
-    unsigned i;
     unsigned needs_blur = 0;
     if (!candidate || !rh_o66_guard()) return -2143;
+    if (busy) return -2252;
+    busy = 1;
     o66_bg_collect();
-    if (!reap()) return -2252;
-    for (i = 0; i < 4u; i++)
+    for (unsigned i = 0; i < 4u; i++)
         if (rh_background_is_blur(path_for(candidate, i))) needs_blur |= 1u << i;
-    /* Applying a package or changing the region mask is not a capture request.
-     * Keep the last good snapshot; the UI timer will sample a ready face. */
     detach();
-    if (!needs_blur) {
-        retired = blur;
-        blur = 0;
-        last_source = 0;
-    }
+    invalidate_face();
+    shown = pending = armed = retries = rescan = 0;
     blur_requested = needs_blur;
-    retry_ticks = 0;
     copy_config(&current, candidate);
-    if (configured(&current)) o66_bg_discover(discover);
     (void)reap();
-    (void)rh_platform_request_full_redraw();
+    if (!needs_blur) {
+        unwatch_face();
+        if (scratch) { rh_platform_free(scratch); scratch = 0; }
+    } else watch_display();
+    if (configured(&current)) maintain_bindings();
+    busy = 0;
+    wake = rh_platform_request_full_redraw() != 0;
     return 0;
 }
 void rh_o66_background_screen(int state) { screen_state = state; }
 void rh_platform_backgrounds_poll(void) {
-    if (!configured(&current) || !rh_o66_guard()) return;
+    if (busy || (!configured(&current) && !blur && !wake) || !rh_o66_guard()) return;
+    busy = 1;
     (void)reap();
     o66_bg_collect();
-    o66_bg_discover(discover);
-    unsigned activity = o66_bg_take_activity();
-    uintptr_t source;
-    void *next;
-    uint64_t signature;
-    int filtered;
-    if (!blur_requested || !screen_state) { face_dirty = 0; return; }
-    if (activity & RH_BG_FACE_DRAWN) face_dirty = 1;
-    if (retry_ticks) { --retry_ticks; return; }
-    if (retired || quarantine || (activity & RH_BG_PANEL_MOVED)) return;
-    source = o66_bg_source();
-    /* If screen state is unavailable, require a fresh native draw instead
-     * of probing a potentially inactive display. Never capture a hidden face. */
-    if (!source || (screen_state < 0 && !(activity & RH_BG_FACE_DRAWN)) ||
-        (source == last_source && !face_dirty)) return;
-    face_dirty = 0;
-    next = o66_bg_snapshot();
-    if (!next) { face_dirty = 1; retry_ticks = 3; return; }
-    if (o66_bg_fence()) { quarantine = next; face_dirty = 1; retry_ticks = 3; return; }
-    if (source != o66_bg_source()) { o66_bg_release(next); return; }
-    filtered = o66_bg_filter(next, &signature, blur ? &last_signature : 0);
-    if (filtered != 1) {
-        o66_bg_release(next);
-        if (filtered == 2) last_source = source;
-        else { face_dirty = 1; retry_ticks = 3; }
-        return;
+    if (configured(&current) && screen_state) {
+        if (blur_requested) {
+            observe_face();
+            watch_display();
+        }
+        maintain_bindings();
+        if (pending && retries && face_ready()) {
+            --retries;
+            armed = 1;
+            wake = 1;
+        }
     }
-    /* Publish without replacing native styles or callbacks on scroll owners. */
-    retired = blur;
-    blur = next;
-    last_signature = signature;
-    last_source = source;
-    for (unsigned i = 0; i < ROOTS; i++) {
-        struct surface *s = &surfaces[i];
-        if (!s->root || !(blur_requested & (1u << s->kind))) continue;
-        if (s->image) o66_bg_image_update(s->image, blur);
-    }
-    /* First publication may have no bindings yet. */
-    if (!retired) o66_bg_discover(discover);
+    busy = 0;
+    if (wake && screen_state && !rh_platform_request_full_redraw()) wake = 0;
 }

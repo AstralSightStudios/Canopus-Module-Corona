@@ -6,6 +6,7 @@ allowed_constants = [
     # POSIX, native cache, display and QuickApp service.
     "0x200a2594", "0x200a25a0", "0x0c2f8861", "0x0c2f88d9",
     "0x200a24ec", "0x0c31e6bd", "0x0c2b9839", "0x0c2bb65b",
+    "0x200a2404", "0x0c2b99a9",
     "0x20081418", "0x0c471b81",
     # Calendar renderer, style, snapshot and GPU completion.
     "0x0c11cff1", "0x0c2b4b21", "0x0c29d11d", "0x0c29ac8d",

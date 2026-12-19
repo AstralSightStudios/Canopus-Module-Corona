@@ -41,10 +41,29 @@ PR #4 (ea922a9), adapted from Magic 6ac3b1a under AGPL-3.0. The runtime checks
 firmware entry bytes before touching native caches. Cache retirement runs on
 the UI timer and drops individual paths. Active-screen invalidation preserves
 existing image geometry. Background discovery covers launcher, control center,
-notifications and widgets. The O66 adapter tracks object deletion (event 35)
-and face drawing (event 23), and uses LVGL snapshot take/free for blur.
-The display event list and rectangle helpers in the static map are reference
-identities only. Automatic UI restart is disabled for this target.
+notifications and widgets. The adapter tracks object deletion (event 35)
+and captures a static blur on the first visible frame of a configured panel.
+Automatic UI restart is disabled for this target.
+
+### Shared o66 blur timing
+
+Both 3.1.28 and 3.1.33 send display event 53 after layout and before setting
+the rendering flag at display byte 58, bit 1. The call sites are 0x0c2be52c
+and 0x0c26e244 respectively. RH_LB_DISPLAY_EVENT_ADD takes the event list at
+display + 728. RH_FW_INVALIDATE_AREA takes a display and a rectangle. The
+native object wrappers call it at 0x0c2bb650 and 0x0c26bf8e.
+
+Only a transition from clipped/hidden to visible arms a capture. A poll can
+rearm two retries and request redraw, but never takes a snapshot. Returning
+to the face retires the image. Every new entry captures even when the root,
+selection and engine addresses were recycled. One descriptor remains pinned
+until GPU completion, including across configuration changes. All surfaces
+resolve it at draw time. The 48 × 123 RGB888 filter workspace is reused
+until blur is disabled.
+
+The host model covers four directions, clipping, uninterrupted screen-on
+face changes, descriptor retirement and pixel parity. Verify gesture timing,
+GPU output and long-run stability separately on each device.
 
 The shared font transaction uses the 32-byte FreeType context, 24-byte face
 key and 784-byte display layout. QuickApp lookup follows the service table

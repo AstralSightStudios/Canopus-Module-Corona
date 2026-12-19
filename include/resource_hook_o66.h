@@ -5,7 +5,6 @@
 #include <stdint.h>
 
 #define RH_O66_SCREEN_ACTIVE RH_CN_SCREEN_ACTIVE
-#define RH_O66_INVALIDATE RH_FW_INVALIDATE_AREA
 #define RH_O66_GPU_FINISH RH_CN_GPU_FINISH
 
 int rh_o66_calendar_restore(void);

@@ -127,6 +127,11 @@ returning to the watchface, both produced a 212 × 520 RGB565 snapshot with
 without an active configuration. The 3.1.28 run restored launcher and
 notification blur from disk. Only the launcher was checked visually.
 
+The Mirage results above predate entry-triggered capture. The shared o66
+adapter now observes display event 53 and captures on the first visible
+frame of a configured panel. See the 3.1.28 target notes for the timing,
+ownership rules and host coverage. The new path still needs device testing.
+
 ## What is still open
 
 - Physical device: nothing has been run on hardware. The 3.1.28 emulator and

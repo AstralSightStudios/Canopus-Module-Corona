@@ -108,17 +108,29 @@ int rh_platform_retire_images(const struct rh_state *state) {
     return rh_platform_retire_mapped_images(&view);
 }
 
-static void *active_screen(void) {
-    return ((void *(*)(void *))(uintptr_t)RH_O66_SCREEN_ACTIVE)(0);
+#ifndef O66_NATIVE
+#define O66_NATIVE(a) (a)
+#endif
+#define N(a,t) ((t)(uintptr_t)O66_NATIVE(a))
+
+static uint32_t o66_display(void) {
+    uint32_t d = word(RH_FW_DISPLAY_SLOT);
+    return !(d & 3u) && ram(d, RH_FW_DISPLAY_NODE_SIZE) ? d : 0;
+}
+static int o66_rendering(uint32_t d) {
+    return (rh_o66_read_byte(d + 58u) & 2u) != 0;
 }
 int rh_platform_redraw_ready(void) {
-    return rh_platform_driver_valid() && active_screen() != 0;
+    return rh_platform_driver_valid() && o66_display() &&
+           N(RH_O66_SCREEN_ACTIVE, void *(*)(void *))(0) != 0;
 }
 int rh_platform_request_full_redraw(void) {
+    const int32_t area[4] = {0, 0, 211, 519};
     if (!rh_o66_guard()) return -1;
-    void *screen = active_screen();
-    if (!screen) return -1;
-    ((void (*)(void *))(uintptr_t)RH_O66_INVALIDATE)(screen);
+    uint32_t d = o66_display();
+    if (!d || o66_rendering(d) || !N(RH_O66_SCREEN_ACTIVE, void *(*)(void *))(0)) return -1;
+    /* Both o66 builds bind _lv_inv_area(display, area). */
+    N(RH_FW_INVALIDATE_AREA, void (*)(uint32_t, const int32_t *))(d, area);
     return 0;
 }
 int rh_platform_refresh_mapped_images(const struct rh_mapping_view *previous,

@@ -128,7 +128,13 @@ for target in 139 155 177 179 1043 1028 1033; do
     for fault in service-fail; do
         RH_TEST_REGISTRATION="$fault" "$ROOT/build/test_module_${target}" --startup-diagnostics
     done
-    if [ "$target" != 1028 ] && [ "$target" != 1033 ]; then
+    if [ "$target" = 1028 ] || [ "$target" = 1033 ]; then
+        "$CC" -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            $TARGET_DEFINE -DRH_O66_PLATFORM_TEST=1 -I"$ROOT/include" \
+            "$ROOT/tests/test_o66_backgrounds.c" "$ROOT/src/resource_hook.c" \
+            -o "$ROOT/build/test_o66_backgrounds_${target}"
+        "$ROOT/build/test_o66_backgrounds_${target}"
+    else
         "$CC" -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined \
             $TARGET_DEFINE -I"$ROOT/include" \
             "$ROOT/tests/test_font_reload.c" "$ROOT/src/resource_hook.c" \
