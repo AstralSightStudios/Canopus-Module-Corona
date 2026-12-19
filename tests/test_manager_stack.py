@@ -9,6 +9,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+import tomllib
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -16,11 +17,20 @@ SDK = Path(os.environ.get("CANOPUS_ROOT", ROOT.parent / "Canopus-Private"))
 CLANG = shutil.which(os.environ.get("CLANG", "clang"))
 
 
+def ensure_strings_header(directory: Path) -> Path:
+    keys = sorted(tomllib.loads((ROOT / "i18n/en-US.toml").read_text()).keys())
+    header = "#pragma once\n" + "".join(f"#define STR_{k} {i}u\n" for i, k in enumerate(keys))
+    out = directory / "canopus_strings.h"
+    out.write_text(header)
+    return directory
+
+
 @unittest.skipUnless(CLANG, "ARM clang is required for stack-usage verification")
 class ManagerStack(unittest.TestCase):
     def test_empty_page_stack_budget(self):
         for target in (155, 179, 1043, 1028, "P65", "N67"):
             with self.subTest(target=target), tempfile.TemporaryDirectory(prefix="corona-stack-") as tmp:
+                i18n_inc = ensure_strings_header(Path(tmp))
                 frames = {}
                 for source in ("manager_data", "manager_ui"):
                     output = Path(tmp) / (source + ".o")
@@ -28,7 +38,7 @@ class ManagerStack(unittest.TestCase):
                         CLANG, "--target=arm-none-eabi", "-mcpu=cortex-m33", "-mthumb",
                         "-mfloat-abi=soft", "-Os", "-ffreestanding", "-fno-builtin",
                         "-fstack-usage", "-DRH_NATIVE_MANAGER=1", f"-DRH_TARGET_{target}=1",
-                        "-I" + str(ROOT / "include"), "-I" + str(SDK / "sdk/c"),
+                        "-I" + str(ROOT / "include"), "-I" + str(i18n_inc), "-I" + str(SDK / "sdk/c"),
                         "-c", str(ROOT / "src" / (source + ".c")), "-o", str(output),
                     ], check=True, capture_output=True, text=True)
                     for line in output.with_suffix(".su").read_text().splitlines():
