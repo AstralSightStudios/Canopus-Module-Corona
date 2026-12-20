@@ -84,12 +84,13 @@ GPU 故障恢复与帧时间仍未验证，详见
 **小米手环 9 Pro 国行 3.1.190** 使用独立的 LVGL 8 构建，支持普通文件与 `S:/system/image/` 归档图片。启动和重载时会按路径清理图片缓存。0.3.10 支持随底图切换的日期和星期文字，旧包沿用固件样式。重载后请重新打开应用列表。构建、图标转换和验收范围见 [N67 测试说明](targets/xiaomi-band-9-pro-3.1.190/README.md)。
 
 以下为 Hook 各精确适配的历史设备反馈；不代表新增原生 Manager 已在这些设备上实测。
-当前原生 Manager 构建目标为 Band 11 `.155` / `.179`、Band 10 `3.1.28` / `3.1.33`、Band 10 Pro `.043` 和 REDMI Watch 6 `.043`。Band 11 `.179`、Band 10 `3.1.28` / `3.1.33` 与 P65 尚待当前构建的实机与完整 Mirage 验收。
+当前原生 Manager 构建目标为 Band 11 `.155` / `.179` / `.230`、Band 10 `3.1.28` / `3.1.33`、Band 10 Pro `.043` 和 REDMI Watch 6 `.043`。Band 11 `.179`、Band 10 `3.1.28` / `3.1.33` 与 P65 尚待当前构建的实机与完整 Mirage 验收。
 
 | 设备型号 | 固件版本 | 验证状态 | 图片重定向 | 快应用图标 | 日历动态图标 | 字体热重载 |
 |---|---|---|:---:|:---:|:---:|:---:|
 | **Xiaomi Band 9 Pro (N67)** | `3.1.190` | 普通图标用户确认，主题文字待验机 | BIN / RLE | — | 主题日期和星期 | — |
 | **REDMI Watch 6 (P65)** | `3.100.043` | 静态与指令测试通过，NOT_PROBED | 静态 | 静态 | 静态 | 静态 |
+| **Xiaomi Band 11 (Q66YS)** | `4.100.230` | Mirage 安装、激活和重载通过，实机待验 | 静态 | 指令测试 | 指令测试 | 静态 |
 | **Xiaomi Band 11** | `4.100.179` | 静态适配，NOT_PROBED | 静态 | 静态 | 静态 | 静态 |
 | **Xiaomi Band 10** | `3.1.33` | 静态适配，NOT_PROBED | 静态 | 静态 | 静态 | 静态 |
 | **Xiaomi Band 10** | `3.1.28` | 静态适配，NOT_PROBED | 静态 | 静态 | 静态 | 静态 |
@@ -100,7 +101,7 @@ GPU 故障恢复与帧时间仍未验证，详见
 
 > **P65 默认完整功能：** 图片重定向、快应用图标、系统字体热切换、日历文字／图片合成、四区域背景与静态模糊均默认编入，无需额外环境变量。Manager 为 `432×514`，日历使用模块自有 `96×96` ARGB8888 文件双缓冲，默认配置恢复原厂文件。需要同步修改的 Canopus P65 revision **3** pack 与 Supervisor（含精确字号、删除事件及绘制生命周期绑定）。功能是否应用由主题配置决定；缺省仍为系统外观。此端口的完整 GPU 与实机行为仍为 **NOT_PROBED**，详见 [P65 适配记录](targets/redmi-watch-6-3.100.043/README.md)。
 >
-> **当前源码日历变更：** 七个精确 target 均支持 `calendar` 配置。Band11 与 P65 使用独立 ARGB8888 文件 bank；P67 `.043` 自定义日历仅 RAM 双缓冲发布，不再落盘或重定向派生文件，默认配置恢复原生日历。`.177` 既有用户反馈与精确 API 审批不等同于逐像素一致性、故障恢复或其他版本的设备证明；本轮 P67 RAM-only 改动为 **NOT_PROBED**，尚未实机验证。详见 [日历配置与限制](docs/CALENDAR_RELOAD.md)。
+> **当前源码日历变更：** 各精确 target 均支持 `calendar` 配置。Band11 与 P65 使用独立 ARGB8888 文件 bank；P67 `.043` 自定义日历仅 RAM 双缓冲发布，不再落盘或重定向派生文件，默认配置恢复原生日历。`.177` 既有用户反馈与精确 API 审批不等同于逐像素一致性、故障恢复或其他版本的设备证明；本轮 P67 RAM-only 改动为 **NOT_PROBED**，尚未实机验证。详见 [日历配置与限制](docs/CALENDAR_RELOAD.md)。
 >
 > **注意：** 各固件目标使用独立的 ELF、内存布局和地址白名单，**严禁混用**。  
 > 升级说明：本模块与旧版 `resource_hook` / `manager_resource_hook` 不兼容。安装前请先停用并完整重启手环。
@@ -114,7 +115,7 @@ GPU 故障恢复与帧时间仍未验证，详见
 - **动态图标支持**：
   - **快应用包名图标**：支持 `@quickapp-icon/<package>` 声明，UI 线程只读查询真实应用注册记录并精准映射。
   - **透明日历图标**：Band11 独立 ARGB8888 合成与文件读取重定向；P67 自定义图标仅 RAM 发布，默认配置沿用原生日历。`corona.json` 的 `calendar` 支持 month/day/weekday 文字或图片，底图仍使用原来的资源映射。配置示例见 `examples/calendar/corona.json`。
-- **字体热重载**：所有精确目标默认启用受检查的字体事务（P65 / `.177` / `.179` 尚未实机验收），保留现有字体 wrapper、fallback 与原厂路径基线，支持字体切换和规则移除后的原厂恢复。需使用不可变字体代次；GPU 故障恢复、框架重启及自定义字体 owner 不在支持范围内。
+- **字体热重载**：所有精确目标默认启用受检查的字体事务（P65 / `.177` / `.179` / `.230` 尚未实机验收），保留现有字体 wrapper、fallback 与原厂路径基线，支持字体切换和规则移除后的原厂恢复。需使用不可变字体代次；GPU 故障恢复、框架重启及自定义字体 owner 不在支持范围内。
 - **内部状态与配置事务**：Manager 与 Hook 共用模块内状态。重载按不可变代次准备完整配置，发布 `active-config` 后等待内部刷新通知；失败保留旧资源引用。
 - **独立容错与启动诊断**：配置缺失或语法错误自动退回 pass-through 零规则模式，绝不阻断系统启动；启动各阶段独立记入 `/data/offlinelog/resource-hook-startup.log`。
 
@@ -163,7 +164,7 @@ GPU 故障恢复与帧时间仍未验证，详见
 `resource-legacy-imported`，之后删除的包不会被重新导入，后续对旧目录的修改也不会继续同步。
 导入后仍需通过管理器重载应用。框架须包含原生目录项文件名偏移修复（`d_name` 位于 `+1`）；
 旧框架按 `+2` 读取会截掉文件名首字节，导致资源导入或扫描失败，仅更新模块无法修复该框架错误。
-配套 Supervisor 也将 `.155` / `.179` / `.043` 的系统右滑接入模块返回回调：内部页面先退一层，
+配套 Supervisor 也将 `.155` / `.179` / `.230` / `.043` 的系统右滑接入模块返回回调：内部页面先退一层，
 首页再退出。返回时重绘失败保留原页面状态，连续返回可继续重试。
 
 ### 常用命令
@@ -173,6 +174,7 @@ GPU 故障恢复与帧时间仍未验证，详见
 sh scripts/build.sh xiaomi-band-11-4.100.155
 sh scripts/build.sh xiaomi-band-10-pro-3.101.043
 sh scripts/build.sh xiaomi-band-11-4.100.179
+sh scripts/build.sh xiaomi-band-11-4.100.230
 sh scripts/build.sh xiaomi-band-10-3.1.28
 sh scripts/build.sh xiaomi-band-10-3.1.33
 sh scripts/build.sh xiaomi-band-9-pro-3.1.190
@@ -181,6 +183,7 @@ sh scripts/build.sh redmi-watch-6-3.100.043
 # 2. 生成原生模块交付（.canopus + CMI2，无需签名密钥）
 python3 scripts/build-delivery.py dist/0.3.2-155 --target xiaomi-band-11-4.100.155
 python3 scripts/build-delivery.py dist/0.3.2-179 --target xiaomi-band-11-4.100.179
+python3 scripts/build-delivery.py dist/0.3.10-band11-230 --target xiaomi-band-11-4.100.230
 python3 scripts/build-delivery.py dist/0.3.5-band10-1028 --target xiaomi-band-10-3.1.28
 python3 scripts/build-delivery.py dist/0.3.5-band10-1033 --target xiaomi-band-10-3.1.33
 
@@ -202,7 +205,7 @@ Supervisor 的安装表盘仍用于引导框架。`build-watchface.py` 和
 构建全部 target 后，也可用新 CLI 生成统一模块包：
 
 ```sh
-for target in xiaomi-band-11-4.100.155 xiaomi-band-10-pro-3.101.043 xiaomi-band-11-4.100.179 xiaomi-band-10-3.1.28 xiaomi-band-10-3.1.33; do
+for target in xiaomi-band-11-4.100.155 xiaomi-band-10-pro-3.101.043 xiaomi-band-11-4.100.179 xiaomi-band-11-4.100.230 xiaomi-band-10-3.1.28 xiaomi-band-10-3.1.33; do
   sh scripts/build.sh "$target" || exit 1
 done
 CANOPUS_ROOT=../Canopus-Private ../Canopus-Private/target/debug/canopus package
@@ -212,6 +215,8 @@ CANOPUS_ROOT=../Canopus-Private ../Canopus-Private/target/debug/canopus package
 旧 Supervisor 需要按新版框架流程重装；安装及升级语义见 [安装说明](docs/INSTALL.md)。
 
 Corona Manager 的 PNG 源图独立保存在 `assets/manager/`，不再依赖已删除的旧快应用源码。
+
+`.230` 仅适用于 q66ys 的精确 AP，需匹配的 Canopus Supervisor。Mirage 已验证安装、激活、主题详情和重载。日历和快应用查找已通过固件指令测试，实机尚待验证。构建范围和复现步骤见 `targets/xiaomi-band-11-4.100.230/README.md`。
 
 `.179` 的逐项地址来源与验证边界见 [精确适配记录](targets/xiaomi-band-11-4.100.179/README.md)。
 相邻 Canopus `.179` pack 需要 revision **2**（补齐可见区域函数的精确 Thumb 调用身份），

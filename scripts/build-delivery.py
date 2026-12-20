@@ -18,6 +18,7 @@ TARGET = 'xiaomi-band-11-4.100.155'
 TARGETS = runpy.run_path(str(ROOT / 'scripts/verify-payload.py'))['TARGETS']
 OPTIONS = runpy.run_path(str(ROOT / 'scripts/build_options.py'))
 N67_TARGET = OPTIONS['N67_TARGET']
+CALENDAR_TARGETS = ('xiaomi-band-11-4.100.179', 'xiaomi-band-11-4.100.230')
 
 
 def firmware_test_commands(target, python):
@@ -30,9 +31,11 @@ def firmware_test_commands(target, python):
         return [(name, [python, str(ROOT / 'tests' / (name + '.py'))])
                 for name in ('firmware_p65', 'firmware_p65_features',
                              'firmware_p65_font', 'test_p65_calendar_native', 'test_p65_blur')]
-    if target == 'xiaomi-band-11-4.100.179':
-        # Selected native calendar instructions and the compiled adapter only.
-        return [('test_calendar_native', [python, str(ROOT / 'tests/test_calendar_native.py')])]
+    if target in CALENDAR_TARGETS:
+        suites = ['test_calendar_native']
+        if target == 'xiaomi-band-11-4.100.230':
+            suites.extend(('firmware_quickapp_icon', 'firmware_q66_230'))
+        return [(name, [python, str(ROOT / 'tests' / (name + '.py'))]) for name in suites]
     if target in ('xiaomi-band-11-4.100.177', 'xiaomi-band-10-3.1.28',
                   'xiaomi-band-10-3.1.33'):
         # Existing native harnesses contain only .139/.155/.043/P65 address maps.
@@ -46,8 +49,7 @@ def firmware_test_commands(target, python):
                  'firmware_font_retarget', 'firmware_font_barrier_155',
                  'firmware_reload')
     commands = [(name, [python, str(ROOT / 'tests' / (name + '.py'))]) for name in names]
-    # Calendar has an explicit exact-target CLI; QuickApp lookup tests all three
-    # exact APs in one suite, so it is run once separately (not mislabeled .043).
+    # These legacy targets share a separate cross-target QuickApp run.
     commands.append(('firmware_calendar',
                      [python, str(ROOT / 'tests/firmware_calendar.py'), '--target', target]))
     return commands
@@ -126,8 +128,15 @@ def main():
             local_ap = ROOT / 'build/firmware-analysis' / f'vela_ap_{target.rsplit("-", 1)[1]}.bin'
             if not native_env.get('RESOURCE_HOOK_FIRMWARE') and local_ap.is_file():
                 native_env['RESOURCE_HOOK_FIRMWARE'] = str(local_ap)
-            if target == 'xiaomi-band-11-4.100.179':
-                native_env['RH_CALENDAR_TARGET'] = '179'
+            if target in CALENDAR_TARGETS:
+                version = target.rsplit('.', 1)[1]
+                native_env['RH_CALENDAR_TARGET'] = version
+                if version == '230':
+                    native_env['RH_QUICKAPP_TARGET'] = version
+                if len(targets) > 1:
+                    native_env.pop('RH_CALENDAR_FIRMWARE', None)
+                elif native_env.get('RH_CALENDAR_FIRMWARE'):
+                    native_env['RESOURCE_HOOK_FIRMWARE'] = native_env['RH_CALENDAR_FIRMWARE']
             if args.firmware_tests:
                 for name, command in firmware_test_commands(target, firmware_python):
                     run(f'{target}: {name}', command, native_env)
@@ -148,17 +157,11 @@ def main():
             manifest_path = project / 'Canopus.toml'
             manifest_path.write_text(selected)
             OPTIONS['stage_resources'](ROOT, project, module_manifest, targets)
-            if (ROOT / 'i18n').is_dir():
-                shutil.copytree(ROOT / 'i18n', project / 'i18n')
-                (project / 'build/i18n').mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(ROOT / 'build/i18n/i18n.bin', project / 'build/i18n/i18n.bin')
             for target in targets:
                 artifact = project / 'build' / target / f'{project_id}.elf'
                 artifact.parent.mkdir(parents=True)
                 shutil.copyfile(stage / 'payload' / target / 'resource-hook.elf', artifact)
-                stamp = ROOT / 'build' / target / f'{project_id}.i18n'
-                if stamp.is_file():
-                    shutil.copyfile(stamp, artifact.with_suffix('.i18n'))
+            OPTIONS['stage_i18n'](ROOT, project, project_id, targets)
             run('Native Canopus package', [cli, 'package', '--manifest', str(manifest_path),
                                           '--output', str(stage / package_name)])
             run('Native package structure and hashes',
@@ -188,7 +191,7 @@ def main():
             shutil.copyfile(ROOT / 'targets' / N67_TARGET / 'README.md', stage / 'INSTALL.md')
         else:
             summary = (
-                'Font reload: legacy targets have user reports; .177/.179 are NOT_PROBED. '
+                'Font reload: legacy targets have user reports; .177/.179/.230 are NOT_PROBED. '
                 'P65 font reload, native backgrounds, blur and calendar are included by default; device NOT_PROBED. '
                 'Supported targets include transactional font reload by default; GPU recovery and framework '
                 'restart safety remain unsupported. See validation.json target_features for exact support.\n\n'
@@ -265,7 +268,7 @@ def main():
     if n67:
         print('N67 static test ABI with mapped image cache invalidation and native dynamic calendar.')
     else:
-        print('Font reload: enabled by default; P65/.177/.179 and new artifacts NOT_PROBED.')
+        print('Font reload: enabled by default; P65/.177/.179/.230 and new artifacts NOT_PROBED.')
     print('GPU recovery/restart safety unsupported; no device was modified.')
 
 

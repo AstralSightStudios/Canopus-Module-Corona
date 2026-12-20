@@ -41,6 +41,15 @@ int rh_platform_quickapp_icon_path(const char *package, char out[RH_PATH]) {
 #define QA_ICON_OFFSET 12u
 #define QA_APP_ROOT "/data/app/"
 #define QA_FLASH_END 0x0cde8190u
+#elif defined(RH_TARGET_230) && RH_TARGET_230
+#define QA_SERVICE_SLOT 0x20084e74u
+#define QA_REGISTRY_SLOT 0x20084e6cu
+#define QA_SERVICE 0x2ca3cb54u
+#define QA_LOOKUP 0x0c6a0febu
+#define QA_PACKAGE_OFFSET 12u
+#define QA_ICON_OFFSET 16u
+#define QA_APP_ROOT "/data/quickapp/app/"
+#define QA_FLASH_END 0x0cd00000u
 #elif defined(RH_TARGET_179) && RH_TARGET_179
 /* Exact .179 DATA initializer and package registry; see target address map. */
 #define QA_SERVICE_SLOT 0x20084e74u

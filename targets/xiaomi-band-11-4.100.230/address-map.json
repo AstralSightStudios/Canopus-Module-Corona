@@ -1,0 +1,1568 @@
+{
+  "schema": 1,
+  "target_id": "xiaomi-band-11-4.100.230",
+  "firmware_sha256": "44388c5afac1381767abd2c5e72605cb78b3697d9a812233d8f89369953c5f7c",
+  "ap_size": 12300996,
+  "physical_device": "NOT_PROBED",
+  "startup_data": {
+    "load_address": "0x2cc4b074",
+    "start": "0x2007dcc8",
+    "end": "0x200addac"
+  },
+  "calendar_reference": "xiaomi-band-11-4.100.177",
+  "addresses": {
+    "0xc547870": "0xc547938",
+    "0xc38e44c": "0xc38e4e4",
+    "0xc3b2b8c": "0xc3b2c28",
+    "0xc383434": "0xc3872b4",
+    "0xc91e58c": "0xc91fb0c",
+    "0xc92e5f4": "0xc92fb74",
+    "0xc721248": "0xc721158",
+    "0xc34d45c": "0xc34d50c",
+    "0xc34fcec": "0xc34fdfc",
+    "0xc382ff0": "0xc380686",
+    "0xc3836d2": "0xc387ba8",
+    "0xc502de0": "0xc502e30",
+    "0xc3ae134": "0xc3ae1d0",
+    "0xc3ab228": "0xc3ab2c4",
+    "0xc3b38ac": "0xc3b3948",
+    "0xc3839ae": "0xc387e84",
+    "0xc383a10": "0xc387ee6",
+    "0xc3839e4": "0xc387eba",
+    "0xc38361c": "0xc387788",
+    "0xc50934c": "0xc50939c",
+    "0xc495008": "0xc4950b0",
+    "0xc4924fc": "0xc49258c",
+    "0xc542cdc": "0xc542da4",
+    "0xc6a29c8": "0xc6a3f48",
+    "0xc6a2a24": "0xc6a3fa4",
+    "0xc384488": "0xc384e6c",
+    "0xc907918": "0xc908e98",
+    "0xc8b7720": "0xc8b8c94",
+    "0x200c45dc": "0x200c45fc",
+    "0x200c5af0": "0x200c5b08",
+    "0x2cbc6578": "0x2cbc84cd",
+    "0x2cbc6568": "0x2cbc84bd",
+    "0x2ca12930": "0x2ca13fe8",
+    "0xc547a0e": "0xc547ad6",
+    "0xc720f08": "0xc721038",
+    "0xc34af78": "0xc34b028",
+    "0xc4f87fc": "0xc4f8854",
+    "0xc384c40": "0xc380c40"
+  },
+  "macros": {
+    "RH_CALENDAR_BACKGROUND": {
+      "value": "\"/resource/app/perpetual_calendar/launcher_icon.bin\""
+    },
+    "RH_CALENDAR_OUTPUT": {
+      "value": "\"/data/app/perpetual_calendar/calendar_icon.bin\""
+    },
+    "RH_FW_CACHE_DROP": {
+      "symbol": "xiaomi-band-11-4.100.230.lv_cache_drop",
+      "witnesses": [
+        {
+          "address": "0xc8b85fe",
+          "bytes": "f8b503680022db6800af054698470446"
+        }
+      ],
+      "value": "0xc8b85ff"
+    },
+    "RH_FW_CACHE_RELEASE": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.font_reload_cache_release",
+      "witnesses": [
+        {
+          "address": "0xc8b90e0",
+          "bytes": "b0b582b04b6805460c4602afabb90193"
+        }
+      ],
+      "value": "0xc8b90e1"
+    },
+    "RH_FW_CALENDAR_GENERATE": {
+      "symbol": "xiaomi-band-11-4.100.230.calendar_icon_generate",
+      "witnesses": [
+        {
+          "address": "0xc547938",
+          "bytes": "2de9f047ccb0664b062000af654a6649"
+        }
+      ],
+      "value": "0xc547939"
+    },
+    "RH_FW_CALENDAR_LAUNCHER_SLOT": {
+      "matched_references": 35,
+      "witnesses": [
+        {
+          "address": "0xc5417ce",
+          "bytes": "084b1b683bb1002a"
+        },
+        {
+          "address": "0xc5417d0",
+          "bytes": "1b683bb1002a14bf"
+        }
+      ],
+      "value": "0x200c5da0"
+    },
+    "RH_FW_CALENDAR_PUBLISH": {
+      "symbol": "xiaomi-band-11-4.100.230.calendar_icon_publish",
+      "witnesses": [
+        {
+          "address": "0xc547864",
+          "bytes": "b0b582b0294b2a4a1c6800af294b34b9"
+        }
+      ],
+      "value": "0xc547865"
+    },
+    "RH_FW_DISPLAY_HEIGHT": {
+      "witnesses": [
+        {
+          "address": "0xc3806b4",
+          "bytes": "80b500af10b9054b986928b190f8f4329b074cbf0068406880bd"
+        }
+      ],
+      "value": "0xc3806b5"
+    },
+    "RH_FW_DISPLAY_SLOT": {
+      "matched_references": 59,
+      "witnesses": [
+        {
+          "address": "0xc37f78c",
+          "bytes": "9b690bb9f0bd0346"
+        },
+        {
+          "address": "0xc38069c",
+          "bytes": "986928b190f8f432"
+        }
+      ],
+      "value": "0x200bd0d0"
+    },
+    "RH_FW_DISPLAY_WIDTH": {
+      "symbol": "xiaomi-band-11-4.100.230.lv_display_get_horizontal_resolution",
+      "witnesses": [
+        {
+          "address": "0xc380694",
+          "bytes": "80b500af10b9054b986928b190f8f432"
+        }
+      ],
+      "value": "0xc380695"
+    },
+    "RH_FW_FONT_ADD_PATH": {
+      "symbol": "xiaomi-band-11-4.100.230.font_manager_add_path",
+      "witnesses": [
+        {
+          "address": "0xc4924e0",
+          "bytes": "2de9f04385b0244b0e461b680146d3f8"
+        }
+      ],
+      "value": "0xc4924e1"
+    },
+    "RH_FW_FONT_REMOVE_PATH": {
+      "symbol": "xiaomi-band-11-4.100.230.font_manager_remove_path",
+      "witnesses": [
+        {
+          "address": "0xc90465c",
+          "bytes": "90b585b0194b04461b6804afd869c369"
+        }
+      ],
+      "value": "0xc90465d"
+    },
+    "RH_FW_FONT_RESOLVE_PATH": {
+      "symbol": "xiaomi-band-11-4.100.230.font_manager_generate_def_path",
+      "witnesses": [
+        {
+          "address": "0xc490edc",
+          "bytes": "f0b583b005460e46c46902afbcb905f5"
+        }
+      ],
+      "value": "0xc490edd"
+    },
+    "RH_FW_FONT_SET_PIXEL_SIZE": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.font_reload_ft_set_pixel_size",
+      "witnesses": [
+        {
+          "address": "0xc8b83b4",
+          "bytes": "012938bf01214ff6ff72914228bf1146"
+        }
+      ],
+      "value": "0xc8b83b5"
+    },
+    "RH_FW_FR_ALLOC": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.font_reload_lv_malloc",
+      "witnesses": [
+        {
+          "address": "0xc3abe20",
+          "bytes": "80b500af10b1a5f77dfc80bd0048fce7"
+        }
+      ],
+      "value": "0xc3abe20"
+    },
+    "RH_FW_FR_CACHE_ACQUIRE": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.font_reload_cache_acquire",
+      "witnesses": [
+        {
+          "address": "0xc3a3860",
+          "bytes": "98b5c46800af34b10368db6898470446"
+        }
+      ],
+      "value": "0xc3a3860"
+    },
+    "RH_FW_FR_CACHE_ACQUIRE_CREATE": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.font_reload_cache_acquire_or_create",
+      "witnesses": [
+        {
+          "address": "0xc3a7b3c",
+          "bytes": "2de9f041c36805468846164600af3bb1"
+        }
+      ],
+      "value": "0xc3a7b3c"
+    },
+    "RH_FW_FR_CACHE_INIT": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.font_reload_count_cache_init",
+      "witnesses": [
+        {
+          "address": "0xc3a9e0c",
+          "bytes": "90b583b04268044602af5ab9114bc722"
+        }
+      ],
+      "value": "0xc3a9e0c"
+    },
+    "RH_FW_FR_CONTEXT_SLOT": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.font_reload_freetype_context_slot",
+      "witnesses": [
+        {
+          "address": "0xc3967be",
+          "bytes": "d3f804328146d3f8"
+        }
+      ],
+      "value": "0x200bd2bc"
+    },
+    "RH_FW_FR_DISPLAY_LIST": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.font_reload_display_list",
+      "witnesses": [
+        {
+          "address": "0xc37f954",
+          "bytes": "9b6818444068fae7"
+        }
+      ],
+      "value": "0x200bd0c0"
+    },
+    "RH_FW_FR_DRAW_SLOT": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.font_reload_draw_unit_slot",
+      "witnesses": [
+        {
+          "address": "0xc3815bc",
+          "bytes": "d3f83041002c87d0"
+        }
+      ],
+      "value": "0x200bd1e8"
+    },
+    "RH_FW_FR_DROP_FACE_ID": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.font_reload_drop_face_id",
+      "witnesses": [
+        {
+          "address": "0xc39a424",
+          "bytes": "90b585b0846804af74b9134b40f25912"
+        }
+      ],
+      "value": "0xc39a424"
+    },
+    "RH_FW_FR_FACE_COMPARE": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.font_reload_face_compare",
+      "witnesses": [
+        {
+          "address": "0xc396784",
+          "bytes": "80b5c288cb8800af9a4202d00cd90120"
+        }
+      ],
+      "value": "0xc396785"
+    },
+    "RH_FW_FR_FACE_CREATE": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.font_reload_face_create",
+      "witnesses": [
+        {
+          "address": "0xc3967b4",
+          "bytes": "2de9f04f89b0a74b02afd3f804328146"
+        }
+      ],
+      "value": "0xc3967b5"
+    },
+    "RH_FW_FR_FACE_DESTROY": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.font_reload_face_destroy",
+      "witnesses": [
+        {
+          "address": "0xc396b24",
+          "bytes": "b0b5044680690d4600af18b115f092f9"
+        }
+      ],
+      "value": "0xc396b25"
+    },
+    "RH_FW_FR_FACE_SIZE": {
+      "value": "0x1c"
+    },
+    "RH_FW_FR_FREE": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.font_reload_lv_free",
+      "witnesses": [
+        {
+          "address": "0xc3abe58",
+          "bytes": "80b5044a00af904202d008b1a0f762ff"
+        }
+      ],
+      "value": "0xc3abe58"
+    },
+    "RH_FW_FR_FT_MUL_FIX": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.font_reload_ft_mul_fix",
+      "witnesses": [
+        {
+          "address": "0xc424304",
+          "bytes": "80b500af81fb00324feae27000f50040"
+        }
+      ],
+      "value": "0xc424304"
+    },
+    "RH_FW_FR_GLYPH_PENDING_FREE": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.font_reload_glyph_pending_release",
+      "witnesses": [
+        {
+          "address": "0xc399b62",
+          "bytes": "80b500affff7f1ff80bd"
+        }
+      ],
+      "value": "0xc399b63"
+    },
+    "RH_FW_FR_GLYPH_RELEASE": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.font_reload_outline_release",
+      "witnesses": [
+        {
+          "address": "0xc3a0992",
+          "bytes": "98b50c46496900af31b183695b6b5869"
+        }
+      ],
+      "value": "0xc3a0993"
+    },
+    "RH_FW_FR_GRADIENT_PENDING_FREE": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.font_reload_gradient_pending_release",
+      "witnesses": [
+        {
+          "address": "0xc395bd0",
+          "bytes": "0b4680b5016800af184623f181f280bd"
+        }
+      ],
+      "value": "0xc395bd1"
+    },
+    "RH_FW_FR_IMAGE_PENDING_FREE": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.font_reload_image_pending_release",
+      "witnesses": [
+        {
+          "address": "0xc395be0",
+          "bytes": "80b500aff7f7b4f980bd"
+        }
+      ],
+      "value": "0xc395be1"
+    },
+    "RH_FW_FR_INITIALIZED_SLOT": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.font_reload_lv_initialized",
+      "witnesses": [
+        {
+          "address": "0xc3a9566",
+          "bytes": "25795db1b14b9622"
+        }
+      ],
+      "value": "0x200bd0bc"
+    },
+    "RH_FW_FR_LIST_REMOVE": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.font_reload_list_remove",
+      "witnesses": [
+        {
+          "address": "0xc3a46dc",
+          "bytes": "b0b50b4600af40b1d0e90014a34209d1"
+        }
+      ],
+      "value": "0xc3a46dc"
+    },
+    "RH_FW_FR_METRICS": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.font_reload_glyph_metrics",
+      "witnesses": [
+        {
+          "address": "0xc396b5c",
+          "bytes": "2de9f04f8fb01f2a04af0d4690467b60"
+        }
+      ],
+      "value": "0xc396b5d"
+    },
+    "RH_FW_FR_METRICS_COMPARE": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.font_reload_metrics_compare",
+      "witnesses": [
+        {
+          "address": "0xc39fd9a",
+          "bytes": "80b50b68026800af9a4203d008d84ff0"
+        }
+      ],
+      "value": "0xc39fd9b"
+    },
+    "RH_FW_FR_METRICS_CREATE": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.font_reload_metrics_create",
+      "witnesses": [
+        {
+          "address": "0xc3a5eb4",
+          "bytes": "2de9f04182b04b6b8846dd6804460168"
+        }
+      ],
+      "value": "0xc3a5eb5"
+    },
+    "RH_FW_FR_METRICS_DESTROY": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.font_reload_metrics_destroy",
+      "witnesses": [
+        {
+          "address": "0xc39fd94",
+          "bytes": "80b500af80bd"
+        }
+      ],
+      "value": "0xc39fd95"
+    },
+    "RH_FW_FR_OUTLINE": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.font_reload_outline_acquire",
+      "witnesses": [
+        {
+          "address": "0xc3a7c08",
+          "bytes": "f0b587b0036805469a69174b116804af"
+        }
+      ],
+      "value": "0xc3a7c09"
+    },
+    "RH_FW_FR_OUTLINE_COMPARE": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.font_reload_outline_compare",
+      "witnesses": [
+        {
+          "address": "0xc39fdcc",
+          "bytes": "80b50b68026800af9a4202d003d90120"
+        }
+      ],
+      "value": "0xc39fdcd"
+    },
+    "RH_FW_FR_OUTLINE_CREATE": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.font_reload_outline_create",
+      "witnesses": [
+        {
+          "address": "0xc3a8b7c",
+          "bytes": "2de9f04fa3b00b6b02afbb614b6b0568"
+        }
+      ],
+      "value": "0xc3a8b7d"
+    },
+    "RH_FW_FR_OUTLINE_DESTROY": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.font_reload_outline_destroy",
+      "witnesses": [
+        {
+          "address": "0xc3a09f4",
+          "bytes": "80b5044b416800afd3f8040276f1f2f1"
+        }
+      ],
+      "value": "0xc3a09f5"
+    },
+    "RH_FW_FR_OUTLINE_EVENT": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.font_reload_outline_event",
+      "witnesses": [
+        {
+          "address": "0xc3981d0",
+          "bytes": "b0b52ded048b8cb003890569c3f30e03"
+        }
+      ],
+      "value": "0xc3981d1"
+    },
+    "RH_FW_FR_STYLE_ENABLED_SLOT": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.font_reload_style_refresh_enabled",
+      "witnesses": [
+        {
+          "address": "0xc385264",
+          "bytes": "93f82830904600af"
+        }
+      ],
+      "value": "0x200bd0e0"
+    },
+    "RH_FW_FR_SW_DISPATCH": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.font_reload_sw_dispatch",
+      "witnesses": [
+        {
+          "address": "0xc3948ac",
+          "bytes": "2de9f041d0f8208004460e4600afb8f1"
+        }
+      ],
+      "value": "0xc3948ad"
+    },
+    "RH_FW_FR_VECTOR_DROP_SECOND_ARG": {
+      "value": "0x0"
+    },
+    "RH_FW_FR_VECTOR_SLOT": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.font_reload_vector_cache_slot",
+      "witnesses": [
+        {
+          "address": "0xc6a0bc0",
+          "bytes": "144c02afbb60fa60"
+        }
+      ],
+      "value": "0x200d21d0"
+    },
+    "RH_FW_FR_VG_DISPATCH": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.font_reload_vg_dispatch",
+      "witnesses": [
+        {
+          "address": "0xc3913ec",
+          "bytes": "2de9f843d0f8208004460e4600afb8f1"
+        }
+      ],
+      "value": "0xc3913ed"
+    },
+    "RH_FW_FR_VG_SLOT": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.font_reload_vector_draw_unit_slot",
+      "witnesses": [
+        {
+          "address": "0xc6a0bea",
+          "bytes": "0d4d2b6853b90c4b"
+        }
+      ],
+      "value": "0x200d21cc"
+    },
+    "RH_FW_HEADER_CACHE_CLASS": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.font_reload_count_cache_class",
+      "witnesses": [
+        {
+          "address": "0x2ca16094",
+          "bytes": "3d9d3a0c0d9e3a0cb7063a0ccf4a3a0c"
+        }
+      ],
+      "value": "0x2ca16094"
+    },
+    "RH_FW_HEADER_CACHE_SLOT": {
+      "matched_references": 7,
+      "witnesses": [
+        {
+          "address": "0xc38e3ac",
+          "bytes": "d8f82c01d6f80ca0"
+        },
+        {
+          "address": "0xc38e3f0",
+          "bytes": "d8f82c012af174f6"
+        }
+      ],
+      "value": "0x200bd1e4"
+    },
+    "RH_FW_IMAGE_CACHE_CLASS": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.font_reload_size_cache_class",
+      "witnesses": [
+        {
+          "address": "0x2ca16014",
+          "bytes": "3d9d3a0c759e3a0cb7063a0ccf4a3a0c"
+        }
+      ],
+      "value": "0x2ca16014"
+    },
+    "RH_FW_IMAGE_CACHE_SLOT": {
+      "matched_references": 20,
+      "witnesses": [
+        {
+          "address": "0xc38cf84",
+          "bytes": "d3f8280191462cf1"
+        },
+        {
+          "address": "0xc38ea94",
+          "bytes": "d3f8280120640db1"
+        }
+      ],
+      "value": "0x200bd1e0"
+    },
+    "RH_FW_IMAGE_GET_INFO": {
+      "symbol": "xiaomi-band-11-4.100.230.lv_image_decoder_get_info",
+      "witnesses": [
+        {
+          "address": "0xc38e4e4",
+          "bytes": "b0b5044694b000af0d46381d4c21f1f7"
+        }
+      ],
+      "value": "0xc38e4e5"
+    },
+    "RH_FW_IMAGE_OBJECT_CLASS": {
+      "matched_references": 7,
+      "witnesses": [
+        {
+          "address": "0xc3b2dea",
+          "bytes": "994804af0d460e89"
+        },
+        {
+          "address": "0xc491550",
+          "bytes": "5a4977f091f6b8f8"
+        },
+        {
+          "address": "0x2ca14408",
+          "bytes": "7cffa02c61b53a0cf3bf3a0ce52d3b0c00000000"
+        }
+      ],
+      "value": "0x2ca14408"
+    },
+    "RH_FW_IMAGE_SET_SRC": {
+      "symbol": "xiaomi-band-11-4.100.230.lv_image_set_src",
+      "witnesses": [
+        {
+          "address": "0xc3b2c28",
+          "bytes": "2de9f0430d468fb004af0446d1f7eaf9"
+        }
+      ],
+      "value": "0xc3b2c29"
+    },
+    "RH_FW_INVALIDATE_AREA": {
+      "symbol": "xiaomi-band-11-4.100.230.lv_inv_area",
+      "witnesses": [
+        {
+          "address": "0xc382428",
+          "bytes": "2de9f0418cb08846044604af10b93c4b"
+        }
+      ],
+      "value": "0xc382429"
+    },
+    "RH_FW_MANAGER_PATH_LIST_HEAD_OFFSET": {
+      "value": "0x1c"
+    },
+    "RH_LB_STYLE_SET": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.lv_obj_set_local_style_prop",
+      "witnesses": [
+        {
+          "address": "0xc3872b4",
+          "bytes": "2de9f04784b01e46044688460023458e"
+        }
+      ],
+      "value": "0xc3872b5"
+    },
+    "RH_LB_OBJECT_EVENT_ADD": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.background_object_event_add",
+      "witnesses": [
+        {
+          "address": "0xc37fc1c",
+          "bytes": "2de9f04180460c4615461e4600affff7"
+        }
+      ],
+      "value": "0xc37fc1d"
+    },
+    "RH_LB_OBJECT_EVENT_REMOVE": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.background_object_event_remove",
+      "witnesses": [
+        {
+          "address": "0xc37fc62",
+          "bytes": "2de9f041054680680e4600af98b10024"
+        }
+      ],
+      "value": "0xc37fc63"
+    },
+    "RH_LB_RECT_INIT": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.background_rect_init",
+      "witnesses": [
+        {
+          "address": "0xc38e0d4",
+          "bytes": "b0b5742100af0446f1f7a6fffef7b6f9"
+        }
+      ],
+      "value": "0xc38e0d5"
+    },
+    "RH_LB_RECT_DRAW": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.background_rect_draw",
+      "witnesses": [
+        {
+          "address": "0xc38e514",
+          "bytes": "2de9f04f93b00b6e05460c46164604af"
+        }
+      ],
+      "value": "0xc38e515"
+    },
+    "RH_LB_LIST_CLASS": {
+      "matched_references": 1,
+      "witnesses": [
+        {
+          "address": "0xc542452",
+          "bytes": "06483ef63ef90446"
+        },
+        {
+          "address": "0x2ca44c74",
+          "bytes": "74d1a32c0d28540c000000000000000000000000"
+        }
+      ],
+      "value": "0x2ca44c74"
+    },
+    "RH_LB_BASE_CLASS": {
+      "matched_references": 4,
+      "witnesses": [
+        {
+          "address": "0xc5d938a",
+          "bytes": "dff83480c5b265b1"
+        },
+        {
+          "address": "0xc5d94da",
+          "bytes": "0a4a9142d9d15c68"
+        },
+        {
+          "address": "0x2ca3d174",
+          "bytes": "7cffa02c29fd690ca3fb690c91a36a0c00000000"
+        }
+      ],
+      "value": "0x2ca3d174"
+    },
+    "RH_LB_MAIN_ROOT_SLOT": {
+      "matched_references": 15,
+      "witnesses": [
+        {
+          "address": "0xc5422fe",
+          "bytes": "0b4b00af186860b1"
+        },
+        {
+          "address": "0xc542302",
+          "bytes": "186860b100213ef6"
+        }
+      ],
+      "value": "0x200c5f28"
+    },
+    "RH_LB_MAIN_CACHE_SLOT": {
+      "matched_references": 12,
+      "witnesses": [
+        {
+          "address": "0xc547b3c",
+          "bytes": "a94b186808b13df6"
+        },
+        {
+          "address": "0xc547b3e",
+          "bytes": "186808b13df637f9"
+        }
+      ],
+      "value": "0x200c5f24"
+    },
+    "RH_LB_MORE_ROOT_SLOT": {
+      "matched_references": 9,
+      "witnesses": [
+        {
+          "address": "0xc548850",
+          "bytes": "574c94b0574b0620"
+        },
+        {
+          "address": "0xc548862",
+          "bytes": "236863b9534b534a"
+        }
+      ],
+      "value": "0x200c5af4"
+    },
+    "RH_LB_MORE_CACHE_SLOT": {
+      "matched_references": 8,
+      "witnesses": [
+        {
+          "address": "0xc548880",
+          "bytes": "514b186808b13cf6"
+        },
+        {
+          "address": "0xc548882",
+          "bytes": "186808b13cf695fa"
+        }
+      ],
+      "value": "0x200c5af0"
+    },
+    "RH_LB_CONTROL_PRESENTER_SLOT": {
+      "matched_references": 44,
+      "witnesses": [
+        {
+          "address": "0xc537f70",
+          "bytes": "214b00af19688046"
+        },
+        {
+          "address": "0xc537f74",
+          "bytes": "1968804600230922"
+        }
+      ],
+      "value": "0x200c5684"
+    },
+    "RH_LB_NOTIFY_CONTAINER_SLOT": {
+      "matched_references": 12,
+      "witnesses": [
+        {
+          "address": "0xc556230",
+          "bytes": "054b00af1c60054b"
+        },
+        {
+          "address": "0xc556234",
+          "bytes": "1c60054b1b7823b1"
+        }
+      ],
+      "value": "0x200c6354"
+    },
+    "RH_LB_NOTIFY_LIST_SLOT": {
+      "matched_references": 18,
+      "witnesses": [
+        {
+          "address": "0xc556302",
+          "bytes": "044b186808b151f1"
+        },
+        {
+          "address": "0xc556304",
+          "bytes": "186808b151f1ceff"
+        }
+      ],
+      "value": "0x200c6258"
+    },
+    "RH_LB_NOTIFY_LIST_CLASS": {
+      "matched_references": 7,
+      "witnesses": [
+        {
+          "address": "0xc5d040a",
+          "bytes": "1a49006838f333ff"
+        },
+        {
+          "address": "0xc5d3ba6",
+          "bytes": "a549006835f365fb"
+        },
+        {
+          "address": "0x2ca3d150",
+          "bytes": "74d1a32c291f6a0c01206a0cf99a6a0c00000000"
+        }
+      ],
+      "value": "0x2ca3d150"
+    },
+    "RH_LB_DISPLAY_EVENT_ADD": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.background_event_list_add",
+      "witnesses": [
+        {
+          "address": "0xc3a3f5c",
+          "bytes": "2de9f04182b0044600af0c201d468846"
+        }
+      ],
+      "value": "0xc3a3f5d"
+    },
+    "RH_LB_DISPLAY_EVENT_REMOVE": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.background_display_event_remove",
+      "witnesses": [
+        {
+          "address": "0xc38095c",
+          "bytes": "2de9f8430d4616464ff00009d0f8e442"
+        }
+      ],
+      "value": "0xc38095d"
+    },
+    "RH_LB_LAYOUT_UPDATE": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.background_layout_update",
+      "witnesses": [
+        {
+          "address": "0xc384c4c",
+          "bytes": "b0b50d4d00af95f8683063b9012385f8"
+        }
+      ],
+      "value": "0xc384c4d"
+    },
+    "RH_LB_VISIBLE_AREA": {
+      "entry_symbol": "xiaomi-band-11-4.100.230.private_abi.background_visible_area",
+      "witnesses": [
+        {
+          "address": "0xc383eec",
+          "bytes": "2de9f04188b0c36a0446db070d4600af5ed4fcf7d3f90646fcf7daf98046fcf76ffc864240d1a06885f106f1064604f11c013846f4f7f2ff3246314638461ff025fd3a46294628461ff03efd804600283ed0204601222946fff786ff646807f11006bcb3d4f82cc01cf0010f30d104f11c031cf4801f0fcb86e80f0007d0a06885f1daf00246014630461ff0fffc012231462046fff768ff3246294628461ff013fda8b16468dce74046fcf761fc8642b9d04046fcf7bcfc8642b4d04046fcf777fc8642afd04046fcf792fc8642aad04ff0000840462037bd46bde8f081"
+        },
+        {
+          "address": "0xc909124",
+          "bytes": "80b500af00b1c06a80bd"
+        }
+      ],
+      "value": "0xc383eed"
+    },
+    "RH_LB_GPU_FINISH": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.background_gpu_finish",
+      "witnesses": [
+        {
+          "address": "0xc91fb0c",
+          "bytes": "10b5174cd4f8003703f5df7354f82330"
+        }
+      ],
+      "value": "0xc91fb0d"
+    },
+    "RH_LB_DCACHE_SYNC": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.background_dcache_sync",
+      "witnesses": [
+        {
+          "address": "0xc92fb74",
+          "bytes": "30b1012802d1034b01225a6300207047"
+        }
+      ],
+      "value": "0xc92fb75"
+    },
+    "RH_LB_DCACHE_INVALIDATE": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.background_dcache_invalidate",
+      "witnesses": [
+        {
+          "address": "0xc721158",
+          "bytes": "5ff800f015582700"
+        }
+      ],
+      "value": "0xc721159"
+    },
+    "RH_LB_SNAPSHOT_TAKE": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.app_watchface_take_snapshot",
+      "witnesses": [
+        {
+          "address": "0xc5f212c",
+          "bytes": "b0b5134d00af2b689bb1124b1b68996c"
+        }
+      ],
+      "value": "0xc5f212d"
+    },
+    "RH_LB_SNAPSHOT_FREE": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.image_snapshot_release",
+      "witnesses": [
+        {
+          "address": "0xc8f3f6c",
+          "bytes": "80b500afa0b10d4b1a68904211d01a6d"
+        }
+      ],
+      "value": "0xc8f3f6d"
+    },
+    "RH_LB_DRAW_BUF_CREATE": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.lv_draw_buf_create_ex",
+      "witnesses": [
+        {
+          "address": "0xc3812b4",
+          "bytes": "2de9f04f89b0814606af1c2088469346"
+        }
+      ],
+      "value": "0xc3812b5"
+    },
+    "RH_LB_DRAW_BUF_HANDLERS": {
+      "witnesses": [
+        {
+          "address": "0xc39c14e",
+          "bytes": "b048e5f7b0f80546"
+        },
+        {
+          "address": "0xc38d046",
+          "bytes": "46480095f4f733f9"
+        },
+        {
+          "address": "0xc39a01c",
+          "bytes": "7148e7f749f90546"
+        }
+      ],
+      "matched_references": 17,
+      "value": "0x200bd1b8"
+    },
+    "RH_FW_OBJECT_STYLE_GET": {
+      "symbol": "xiaomi-band-11-4.100.230.lv_obj_get_style_prop",
+      "witnesses": [
+        {
+          "address": "0xc382620",
+          "bytes": "2de9f04184b00e4600234ff00108018e"
+        }
+      ],
+      "value": "0xc382621"
+    },
+    "RH_FW_OBJECT_STYLE_REFRESH": {
+      "symbol": "xiaomi-band-11-4.100.230.lv_obj_refresh_style",
+      "witnesses": [
+        {
+          "address": "0xc38525c",
+          "bytes": "2de9f84f384b044693f82830904600af"
+        }
+      ],
+      "value": "0xc38525d"
+    },
+    "RH_FW_OBJECT_TREE_WALK": {
+      "symbol": "xiaomi-band-11-4.100.230.lv_obj_tree_walk",
+      "witnesses": [
+        {
+          "address": "0xc380574",
+          "bytes": "2de9f0410d461646044600afd8b91c4b"
+        }
+      ],
+      "value": "0xc380575"
+    },
+    "RH_FW_POSIX_CACHE_SIZE": {
+      "matched_references": 1,
+      "witnesses": [
+        {
+          "address": "0xc3a9b98",
+          "bytes": "c4f8d4314b4ba5f1"
+        }
+      ],
+      "value": "0x200bd28c"
+    },
+    "RH_FW_POSIX_DRIVER": {
+      "matched_references": 2,
+      "witnesses": [
+        {
+          "address": "0xc3a9b80",
+          "bytes": "514dc0e909363421"
+        },
+        {
+          "address": "0xc3a9b90",
+          "bytes": "84f8d0314ff48053"
+        }
+      ],
+      "value": "0x200bd288"
+    },
+    "RH_FW_POSIX_OPEN": {
+      "symbol": "xiaomi-band-11-4.100.230.lvgl_posix_open",
+      "witnesses": [
+        {
+          "address": "0xc3a6158",
+          "bytes": "90b5012ac5b00b4604af26d0022a26d0"
+        }
+      ],
+      "value": "0xc3a6159"
+    },
+    "RH_FW_POSIX_OPEN_SLOT": {
+      "matched_references": 1,
+      "witnesses": [
+        {
+          "address": "0xc3a9ba2",
+          "bytes": "c4f8dc314a4bc4f8"
+        }
+      ],
+      "value": "0x200bd294"
+    },
+    "RH_FW_UIKIT_MANAGER_OFFSET": {
+      "value": "0x1c"
+    },
+    "RH_FW_UIKIT_SLOT": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.font_reload_uikit_slot",
+      "witnesses": [
+        {
+          "address": "0xc378b70",
+          "bytes": "094b0546d86c00af"
+        }
+      ],
+      "value": "0x200bd0b8"
+    },
+    "RH_FW_VECTOR_CLASS": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.font_reload_vector_label_class",
+      "witnesses": [
+        {
+          "address": "0x2ca6e3f8",
+          "bytes": "406fa12cb90b6a0c850c6a0c714e6a0c"
+        }
+      ],
+      "value": "0x2ca6e3f8"
+    },
+    "RH_FW_VECTOR_COMPARE": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.font_reload_vector_compare",
+      "witnesses": [
+        {
+          "address": "0xc69f808",
+          "bytes": "80b542684b6800af9a4202d003d90120"
+        }
+      ],
+      "value": "0xc69f809"
+    },
+    "RH_FW_VECTOR_DESTROY": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.font_reload_vector_destroy",
+      "witnesses": [
+        {
+          "address": "0xc6a0c2c",
+          "bytes": "f8b58368044600af4bb100251426d4e9"
+        }
+      ],
+      "value": "0xc6a0c2d"
+    },
+    "RH_FW_VECTOR_DROP": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.font_reload_vector_drop",
+      "witnesses": [
+        {
+          "address": "0xc6a0c5c",
+          "bytes": "90b5044685b000af10220021384680f0"
+        }
+      ],
+      "value": "0xc6a0c5d"
+    },
+    "RH_CN_CLOCK": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.calendar_realtime",
+      "witnesses": [
+        {
+          "address": "0xc34d50c",
+          "bytes": "b0b584b000af04463846bcf12df3eff3"
+        }
+      ],
+      "value": "0xc34d50c"
+    },
+    "RH_CN_LOCALTIME": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.calendar_localtime",
+      "witnesses": [
+        {
+          "address": "0xc34fdfc",
+          "bytes": "b0b50d46044600affff77eff2a460021"
+        }
+      ],
+      "value": "0xc34fdfc"
+    },
+    "RH_CN_ROOT_CREATE": {
+      "symbol": "xiaomi-band-11-4.100.230.lvx_object_create",
+      "witnesses": [
+        {
+          "address": "0xc380686",
+          "bytes": "80b5002100aff8f7e6fc80bd"
+        }
+      ],
+      "value": "0xc380686"
+    },
+    "RH_CN_SIZE": {
+      "symbol": "xiaomi-band-11-4.100.230.lvx_object_set_size",
+      "witnesses": [
+        {
+          "address": "0xc387ba8",
+          "bytes": "b0b50446154600affff7bdff29462046"
+        }
+      ],
+      "value": "0xc387ba8"
+    },
+    "RH_CN_ROOT_STYLE": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.calendar_root_style",
+      "witnesses": [
+        {
+          "address": "0xc502e30",
+          "bytes": "f0b583b01b4e0446357800af2dbb1a48"
+        }
+      ],
+      "value": "0xc502e30"
+    },
+    "RH_CN_IMAGE_CREATE": {
+      "symbol": "xiaomi-band-11-4.100.230.lv_image_create",
+      "witnesses": [
+        {
+          "address": "0xc3ae1d0",
+          "bytes": "80b5002100affff7ebff80bd"
+        }
+      ],
+      "value": "0xc3ae1d0"
+    },
+    "RH_CN_IMAGE_SOURCE": {
+      "symbol": "xiaomi-band-11-4.100.230.lv_image_set_src",
+      "witnesses": [
+        {
+          "address": "0xc3b2c28",
+          "bytes": "2de9f0430d468fb004af0446d1f7eaf9"
+        }
+      ],
+      "value": "0xc3b2c28"
+    },
+    "RH_CN_IMAGE_INFO": {
+      "symbol": "xiaomi-band-11-4.100.230.lv_image_decoder_get_info",
+      "witnesses": [
+        {
+          "address": "0xc38e4e4",
+          "bytes": "b0b5044694b000af0d46381d4c21f1f7"
+        }
+      ],
+      "value": "0xc38e4e4"
+    },
+    "RH_CN_LABEL_CREATE": {
+      "symbol": "xiaomi-band-11-4.100.230.lvx_label_create",
+      "witnesses": [
+        {
+          "address": "0xc3ab2c4",
+          "bytes": "98b5014600af0448d5f702fa04460021"
+        }
+      ],
+      "value": "0xc3ab2c4"
+    },
+    "RH_CN_LABEL_TEXT": {
+      "symbol": "xiaomi-band-11-4.100.230.lvx_label_set_text",
+      "witnesses": [
+        {
+          "address": "0xc3b3948",
+          "bytes": "2de9f0410d4600af0446d0f75bfb05b9"
+        }
+      ],
+      "value": "0xc3b3948"
+    },
+    "RH_CN_COLOR": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.calendar_text_color",
+      "witnesses": [
+        {
+          "address": "0xc387e84",
+          "bytes": "1346002280b584b000afb981090cb973"
+        }
+      ],
+      "value": "0xc387e84"
+    },
+    "RH_CN_TEXT_ALIGN": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.calendar_text_align",
+      "witnesses": [
+        {
+          "address": "0xc387ee6",
+          "bytes": "80b582b0134600af0a465e21fff7dff9"
+        }
+      ],
+      "value": "0xc387ee6"
+    },
+    "RH_CN_FONT_STYLE": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.calendar_text_font",
+      "witnesses": [
+        {
+          "address": "0xc387eba",
+          "bytes": "80b582b0134600af0a465a21fff7f5f9"
+        }
+      ],
+      "value": "0xc387eba"
+    },
+    "RH_CN_ALIGN": {
+      "symbol": "xiaomi-band-11-4.100.230.lvx_object_align",
+      "witnesses": [
+        {
+          "address": "0xc387788",
+          "bytes": "f0b5044615461e4683b0002300af0a46"
+        }
+      ],
+      "value": "0xc387788"
+    },
+    "RH_CN_FONT_RESOLVE": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.calendar_font_resolve",
+      "witnesses": [
+        {
+          "address": "0xc50939c",
+          "bytes": "80b582b000af3a1d5a216ff6bafd0128"
+        }
+      ],
+      "value": "0xc50939c"
+    },
+    "RH_CN_FONT_CREATE": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.calendar_font_create",
+      "witnesses": [
+        {
+          "address": "0xc4950b0",
+          "bytes": "2de9f04f164680460c4689b002af07f1"
+        }
+      ],
+      "value": "0xc4950b0"
+    },
+    "RH_CN_FONT_DESTROY": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.calendar_font_destroy",
+      "witnesses": [
+        {
+          "address": "0xc49258c",
+          "bytes": "2de9f04182b0044602af50b9104b7922"
+        }
+      ],
+      "value": "0xc49258c"
+    },
+    "RH_CN_WEEKDAY": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.calendar_weekday",
+      "witnesses": [
+        {
+          "address": "0xc542da4",
+          "bytes": "98b50c4600af06280ed8dfe800f01804"
+        }
+      ],
+      "value": "0xc542da4"
+    },
+    "RH_CN_SNAPSHOT": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.calendar_snapshot",
+      "witnesses": [
+        {
+          "address": "0xc6a3f48",
+          "bytes": "f8b504460d46074e00af304686f47ef9"
+        }
+      ],
+      "value": "0xc6a3f48"
+    },
+    "RH_CN_SNAPSHOT_FREE": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.calendar_snapshot_free",
+      "witnesses": [
+        {
+          "address": "0xc6a3fa4",
+          "bytes": "98b5044600af20b1fff46cfc2046dcf4"
+        }
+      ],
+      "value": "0xc6a3fa4"
+    },
+    "RH_CN_OBJECT_DELETE": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.calendar_object_delete",
+      "witnesses": [
+        {
+          "address": "0xc384e6c",
+          "bytes": "2de9f04182b090f83340054614f01004"
+        }
+      ],
+      "value": "0xc384e6c"
+    },
+    "RH_CN_GPU_FINISH": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.background_gpu_finish",
+      "witnesses": [
+        {
+          "address": "0xc91fb0c",
+          "bytes": "10b5174cd4f8003703f5df7354f82330"
+        }
+      ],
+      "value": "0xc91fb0c"
+    },
+    "RH_CN_CACHE_SYNC": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.background_dcache_sync",
+      "witnesses": [
+        {
+          "address": "0xc92fb74",
+          "bytes": "30b1012802d1034b01225a6300207047"
+        }
+      ],
+      "value": "0xc92fb74"
+    },
+    "RH_CN_CACHE_INVALIDATE": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.background_dcache_invalidate",
+      "witnesses": [
+        {
+          "address": "0xc721158",
+          "bytes": "5ff800f015582700"
+        }
+      ],
+      "value": "0xc721158"
+    },
+    "RH_CN_PREMULTIPLY": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.calendar_premultiply",
+      "witnesses": [
+        {
+          "address": "0xc908e98",
+          "bytes": "2de9f04f89b0044602af70b14388d907"
+        }
+      ],
+      "value": "0xc908e98"
+    },
+    "RH_CN_INVALIDATE_BUF": {
+      "symbol": "xiaomi-band-11-4.100.230.private_abi.calendar_draw_buf_invalidate",
+      "witnesses": [
+        {
+          "address": "0xc8b8c94",
+          "bytes": "90b585b0816900afca685ab100248288"
+        }
+      ],
+      "value": "0xc8b8c94"
+    },
+    "RH_CN_GENERATE": {
+      "symbol": "xiaomi-band-11-4.100.230.calendar_icon_generate",
+      "witnesses": [
+        {
+          "address": "0xc547938",
+          "bytes": "2de9f047ccb0664b062000af654a6649"
+        }
+      ],
+      "value": "0xc547938"
+    },
+    "RH_CN_FONT_DAY": {
+      "matched_references": 18,
+      "witnesses": [
+        {
+          "address": "0xc513150",
+          "bytes": "57483b60f6f722f9"
+        },
+        {
+          "address": "0xc51eff8",
+          "bytes": "5948eaf7cff9574a"
+        }
+      ],
+      "value": "0x200c45fc"
+    },
+    "RH_CN_FONT_WEEK": {
+      "matched_references": 9,
+      "witnesses": [
+        {
+          "address": "0xc547a6e",
+          "bytes": "2348c1f794fc2246"
+        },
+        {
+          "address": "0xc5cde78",
+          "bytes": "dff86490dff86480"
+        }
+      ],
+      "value": "0x200c5b08"
+    },
+    "RH_CN_FONT_NAME_DAY": {
+      "witnesses": [
+        {
+          "address": "0x2cbc84cd",
+          "bytes": "4d6953616e732d4d656469756d00"
+        }
+      ],
+      "value": "0x2cbc84cd"
+    },
+    "RH_CN_FONT_NAME_WEEK": {
+      "witnesses": [
+        {
+          "address": "0x2cbc84bd",
+          "bytes": "4d6953616e732d44656d69626f6c6400"
+        }
+      ],
+      "value": "0x2cbc84bd"
+    },
+    "RH_CN_FONT_FALLBACK": {
+      "matched_references": 21,
+      "witnesses": [
+        {
+          "address": "0xc38270e",
+          "bytes": "194b26e00123a4f1"
+        },
+        {
+          "address": "0xc385ace",
+          "bytes": "bb4b9a4201f02183"
+        },
+        {
+          "address": "0x2ca13fe8",
+          "bytes": "d562390c2d61390c000000001000000003000000"
+        }
+      ],
+      "value": "0x2ca13fe8"
+    },
+    "RH_CN_RECEIPT_GENERATE": {
+      "witnesses": [
+        {
+          "address": "0xc547938",
+          "bytes": "2de9f047"
+        }
+      ],
+      "value": "0x47f0e92d"
+    },
+    "RH_CN_RECEIPT_GENERATE_NEXT": {
+      "witnesses": [
+        {
+          "address": "0xc54793c",
+          "bytes": "ccb0664b"
+        }
+      ],
+      "value": "0x4b66b0cc"
+    },
+    "RH_CN_RECEIPT_CLOCK": {
+      "witnesses": [
+        {
+          "address": "0xc34d50c",
+          "bytes": "b0b584b0"
+        }
+      ],
+      "value": "0xb084b5b0"
+    },
+    "RH_CN_RECEIPT_LOCALTIME": {
+      "witnesses": [
+        {
+          "address": "0xc34fdfc",
+          "bytes": "b0b50d46"
+        }
+      ],
+      "value": "0x460db5b0"
+    },
+    "RH_CN_RECEIPT_SNAPSHOT": {
+      "witnesses": [
+        {
+          "address": "0xc6a3f48",
+          "bytes": "f8b50446"
+        }
+      ],
+      "value": "0x4604b5f8"
+    },
+    "RH_CN_RECEIPT_FONT_CREATE": {
+      "witnesses": [
+        {
+          "address": "0xc4950b0",
+          "bytes": "2de9f04f"
+        }
+      ],
+      "value": "0x4ff0e92d"
+    },
+    "RH_CN_RECEIPT_FONT_DESTROY": {
+      "witnesses": [
+        {
+          "address": "0xc49258c",
+          "bytes": "2de9f041"
+        }
+      ],
+      "value": "0x41f0e92d"
+    },
+    "RH_CN_RECEIPT_GPU_FINISH": {
+      "witnesses": [
+        {
+          "address": "0xc91fb0c",
+          "bytes": "10b5174c"
+        }
+      ],
+      "value": "0x4c17b510"
+    },
+    "QA_SERVICE_SLOT": {
+      "matched_references": 413,
+      "witnesses": [
+        {
+          "address": "0xc4f7354",
+          "bytes": "db691349d3f8b030"
+        },
+        {
+          "address": "0xc4f9c00",
+          "bytes": "eb692246d3f8ac30"
+        },
+        {
+          "address": "0x2cc52220",
+          "bytes": "54cba32c"
+        }
+      ],
+      "value": "0x20084e74"
+    },
+    "QA_REGISTRY_SLOT": {
+      "matched_references": 4,
+      "witnesses": [
+        {
+          "address": "0xc6a0ed4",
+          "bytes": "686931f05ffe0022"
+        },
+        {
+          "address": "0xc6a6b00",
+          "bytes": "68692bf061fdeb69"
+        },
+        {
+          "address": "0x2cc52218",
+          "bytes": "00000000"
+        }
+      ],
+      "value": "0x20084e6c"
+    },
+    "QA_SERVICE": {
+      "matched_references": 414,
+      "witnesses": [
+        {
+          "address": "0xc4f7354",
+          "bytes": "db691349d3f8b030"
+        },
+        {
+          "address": "0xc4f9c00",
+          "bytes": "eb692246d3f8ac30"
+        },
+        {
+          "address": "0x2ca3cb54",
+          "bytes": "31f9690c130e6a0ce10f6a0ceb0f6a0cf50f6a0c"
+        }
+      ],
+      "value": "0x2ca3cb54"
+    },
+    "QA_LOOKUP": {
+      "symbol": "xiaomi-band-11-4.100.230.app_lookup_package",
+      "witnesses": [
+        {
+          "address": "0xc6a0fea",
+          "bytes": "80b500af0bf00bf880bd"
+        }
+      ],
+      "value": "0xc6a0feb"
+    },
+    "QA_PACKAGE_OFFSET": {
+      "witnesses": [
+        {
+          "address": "0xc6aace4",
+          "bytes": "e868a6f420ffe060"
+        }
+      ],
+      "value": "0xc"
+    },
+    "QA_ICON_OFFSET": {
+      "witnesses": [
+        {
+          "address": "0xc6aacec",
+          "bytes": "286910b1a6f41bff2061"
+        }
+      ],
+      "value": "0x10"
+    },
+    "QA_FLASH_END": {
+      "value": "0xcd00000"
+    },
+    "QA_APP_ROOT": {
+      "value": "\"/data/quickapp/app/\""
+    },
+    "RH_LB_MEMORY_BARRIER": {
+      "value": "__asm__ volatile(\"dsb sy\" ::: \"memory\")"
+    }
+  },
+  "unresolved": []
+}

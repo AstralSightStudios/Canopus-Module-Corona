@@ -49,6 +49,14 @@ TARGETS = {
                 package_offset=12, icon_offset=16, root='/data/quickapp/app/',
                 flash_high=0x0cd00000, target='xiaomi-band-11-4.100.155',
                 sha256='ea0bdf1920cb30223d616432af00565ca67622e6468328f5eab155f8cdc2fb9f'),
+    '230': dict(service=0x2ca3cb54, lookup=0xc6a0fea, registry_lookup=0xc6ac008,
+                hashmap_get=0xc6d2658, hash=0xc5da148, bucket_search=0xc6d1f6c,
+                strcmp=0xc720cf8, strcmp_rom=0x0026c095,
+                service_slot=0x20084e74, registry_slot=0x20084e6c,
+                package_offset=12, icon_offset=16, root='/data/quickapp/app/',
+                flash_high=0x0cd00000, target='xiaomi-band-11-4.100.230',
+                size=12300996,
+                sha256='44388c5afac1381767abd2c5e72605cb78b3697d9a812233d8f89369953c5f7c'),
     # Band 10 o66: XIP starts at 0x0c0a0000 and the comparison leaf is an
     # ldr-PC jump-table thunk into shared ROM (memcmp semantics, length in r2).
     '1028': dict(service=0x2c681f04, lookup=0xc471b80, registry_lookup=0xc44c244,
@@ -76,7 +84,8 @@ class QuickAppIconNative(unittest.TestCase):
         cls.images, cls.firmware = {}, {}
         clang = os.environ.get('CLANG', shutil.which('clang'))
         linker = os.environ.get('LD_LLD', shutil.which('ld.lld'))
-        for version in TARGETS:
+        selected = os.environ.get('RH_QUICKAPP_TARGET')
+        for version in ([selected] if selected else TARGETS):
             obj = Path(cls.tmp.name) / (version + '.o')
             defines = [] if version == '139' else [f'-DRH_TARGET_{version}=1']
             subprocess.run([clang, '--target=arm-none-eabi', '-mcpu=cortex-m33',
@@ -100,6 +109,11 @@ class QuickAppIconNative(unittest.TestCase):
             if not path.exists():
                 sdk = Path(os.environ.get('CANOPUS_ROOT', ROOT.parent / 'Canopus-Private'))
                 path = sdk / 'fwbins' / target['target'] / 'vela_ap.bin'
+            if selected:
+                path = Path(os.environ.get('RESOURCE_HOOK_FIRMWARE') or
+                            os.environ.get('RH_AP_' + version) or path)
+                if not path.is_file():
+                    raise RuntimeError(f'{version}: exact firmware is not installed')
             if not path.exists():
                 print(f'skip {version}: exact firmware is not installed')
                 continue
@@ -248,7 +262,7 @@ class QuickAppIconNative(unittest.TestCase):
         return self.target['lookup'] in self.executed
 
     def test_fixtures_cover_all_supported_exact_targets(self):
-        self.assertEqual(set(TARGETS), {'139', '155', '1043', '1028', '1033'})
+        self.assertEqual(set(TARGETS), {'139', '155', '230', '1043', '1028', '1033'})
 
     def test_real_lookup_chain_and_independent_copy(self):
         for version in self.firmware:
@@ -278,8 +292,12 @@ class QuickAppIconNative(unittest.TestCase):
                 if 'strlen' in self.target:
                     self.assertIn(self.target['strlen'], self.executed)
                 else:
-                    spans = [self.target[key] for key in
-                             ('registry_lookup', 'hash', 'bucket_search')]
+                    # .043 inlines both hash and bucket traversal in registry_lookup.
+                    spans = [self.target[key] for key in chain if key != 'strcmp']
+                    if 'hashmap_get' in self.target:
+                        # .230 reads node->value in hashmap_get after bucket search.
+                        self.assertIn(self.target['hashmap_get'], self.executed)
+                        spans.append(self.target['hashmap_get'])
                     native_reads = {address for pc, address, _ in self.reads
                                     if any(start <= pc < start + 158 for start in spans)}
                     self.assertTrue({self.bucket(), collision_node, collision_node + 16,
@@ -382,7 +400,7 @@ class QuickAppIconNative(unittest.TestCase):
                     elif fault.startswith('icon-'):
                         p = {'icon-invalid': 0xdead0000,
                              'icon-unterminated': self.text('/' + 'x' * 255),
-                             'icon-boundary': 0x3cffffff}[fault]
+                             'icon-boundary': 0x3dfbffff if version == '1043' else 0x3cffffff}[fault]
                         self.word(self.app + self.target['icon_offset'], p)
                         if fault == 'icon-boundary':
                             self.u.mem_write(p, b'/')

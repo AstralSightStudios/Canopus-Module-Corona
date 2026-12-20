@@ -1,0 +1,41 @@
+{
+  "description": "Band 11 .230 with the Chinese catalog and an empty theme store. The system divider is a plain status row. Check the active module, mix navigation and reload.",
+  "steps": [
+    {"shot": "empty-home", "pixels": [
+      {"point": [8, 128], "rgb": [33, 162, 99], "tolerance": 3},
+      {"point": [60, 462], "rgb": [74, 138, 255], "tolerance": 3}
+    ]},
+    {"tap": [106, 244], "settle": 1.2},
+    {"shot": "empty-resources", "pixels": [
+      {"point": [8, 108], "rgb": [0, 0, 0], "tolerance": 3},
+      {"point": [64, 108], "rgb": [255, 255, 255], "tolerance": 3},
+      {"point": [8, 212], "rgb": [0, 0, 0], "tolerance": 3}
+    ]},
+    {"tap": [106, 116]},
+    {"shot": "empty-system-row-stays", "same_as": "empty-resources", "crop": [0, 68, 212, 520]},
+    {"tap": [106, 50], "settle": 1.2},
+    {"tap": [106, 348], "settle": 1.2},
+    {"shot": "empty-mix", "pixels": [
+      {"point": [8, 108], "rgb": [33, 32, 33], "tolerance": 3},
+      {"point": [8, 212], "rgb": [33, 32, 33], "tolerance": 3}
+    ]},
+    {"tap": [106, 116], "settle": 1.2},
+    {"shot": "empty-background-choices", "pixels": [
+      {"point": [167, 110], "rgb": [16, 134, 255], "tolerance": 3},
+      {"point": [179, 194], "rgb": [57, 52, 57], "tolerance": 3},
+      {"point": [179, 277], "rgb": [57, 52, 57], "tolerance": 3}
+    ]},
+    {"tap": [106, 50], "settle": 1.2},
+    {"shot": "empty-mix-return", "same_as": "empty-mix", "crop": [0, 68, 212, 520]},
+    {"tap": [106, 50], "settle": 1.2},
+    {"shot": "empty-home-return", "same_as": "empty-home", "crop": [0, 68, 212, 250], "pixels": [
+      {"point": [60, 462], "rgb": [74, 138, 255], "tolerance": 3}
+    ]},
+    {"tap": [106, 468], "settle": 0.7},
+    {"shot": "reload-result"},
+    {"wait": 3},
+    {"shot": "after-reload", "pixels": [
+      {"point": [8, 128], "rgb": [33, 162, 99], "tolerance": 3}
+    ]}
+  ]
+}

@@ -1,0 +1,3 @@
+firmware_sha256 = "44388c5afac1381767abd2c5e72605cb78b3697d9a812233d8f89369953c5f7c"
+# lv_obj_area_is_visible, reviewed against the full .155 body and both getter calls.
+allowed_constants = ["0x0c383eed"]

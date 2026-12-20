@@ -11,7 +11,7 @@ P65_TARGET = 'redmi-watch-6-3.100.043'
 N67_TARGET = 'xiaomi-band-9-pro-3.1.190'
 N67_LOGO = 'build/manager-resources-v8/logo.bin'
 BAND10_TARGETS = ('xiaomi-band-10-3.1.28', 'xiaomi-band-10-3.1.33')
-SCOPED_TARGETS = (*BAND10_TARGETS, N67_TARGET)
+SCOPED_TARGETS = (*BAND10_TARGETS, N67_TARGET, 'xiaomi-band-11-4.100.230')
 
 
 def n67_only(targets):
@@ -82,6 +82,19 @@ def stage_resources(root, project, manifest, targets):
         shutil.copyfile(Path(root) / relative, destination)
 
 
+def stage_i18n(root, project, module_id, targets):
+    """Keep the generated catalog and target stamps together in isolated projects."""
+    if not (root / 'i18n').is_dir():
+        return
+    shutil.copytree(root / 'i18n', project / 'i18n')
+    (project / 'build/i18n').mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(root / 'build/i18n/i18n.bin', project / 'build/i18n/i18n.bin')
+    for target in targets:
+        relative = Path('build') / target / f'{module_id}.i18n'
+        if (root / relative).is_file():
+            shutil.copyfile(root / relative, project / relative)
+
+
 def build_options(targets, environ):
     """One complete product per target; only P67 diagnostics is optional."""
     n67_only(targets)
@@ -140,6 +153,6 @@ def feature_metadata(targets):
         'target_features': features,
         'font_reload': font_reload,
         'font_reload_device_status': ('UNSUPPORTED' if not font_reload else
-            'NOT_PROBED' if P65_TARGET in targets or any(target.endswith(('4.100.177', '4.100.179', '3.1.28', '3.1.33')) for target in targets)
+            'NOT_PROBED' if P65_TARGET in targets or any(target.endswith(('4.100.177', '4.100.179', '4.100.230', '3.1.28', '3.1.33')) for target in targets)
             else 'USER_REPORTED_PASS'),
     }

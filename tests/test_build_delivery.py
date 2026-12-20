@@ -21,6 +21,7 @@ BAND139 = 'xiaomi-band-11-4.100.139'
 BAND155 = 'xiaomi-band-11-4.100.155'
 BAND177 = 'xiaomi-band-11-4.100.177'
 BAND179 = 'xiaomi-band-11-4.100.179'
+BAND230 = 'xiaomi-band-11-4.100.230'
 P67 = 'xiaomi-band-10-pro-3.101.043'
 P65 = 'redmi-watch-6-3.100.043'
 BAND1028 = 'xiaomi-band-10-3.1.28'
@@ -53,7 +54,7 @@ class CanonicalDelivery(unittest.TestCase):
             resource = self.root / relative
             resource.parent.mkdir(parents=True, exist_ok=True)
             resource.write_bytes(b'LVGL fixture: ' + relative.encode())
-        for target in (BAND139, BAND155, BAND177, BAND179, P67, P65, BAND1028, N67):
+        for target in (BAND139, BAND155, BAND177, BAND179, BAND230, P67, P65, BAND1028, N67):
             directory = self.root / 'targets' / target
             directory.mkdir()
             (directory / 'evidence.md').write_text('not device evidence\n')
@@ -155,7 +156,7 @@ class CanonicalDelivery(unittest.TestCase):
                             for command, _ in self.commands))
 
     def test_aggregate_contains_all_selected_fresh_targets_without_transport_gate(self):
-        selected = [BAND139, BAND155, BAND177, BAND179, P67, P65, BAND1028]
+        selected = [BAND139, BAND155, BAND177, BAND179, BAND230, P67, P65, BAND1028]
         arguments = [argument for target in selected for argument in ('--target', target)]
         self.invoke(*arguments)
         self.assertEqual(self.packaged_targets, selected)
@@ -201,6 +202,19 @@ class CanonicalDelivery(unittest.TestCase):
         self.assertEqual(metadata['font_reload_device_status'], 'NOT_PROBED')
         self.assertEqual(metadata['native_firmware_suites'][BAND179], ['test_calendar_native'])
         self.assertEqual(metadata['cross_target_suites'], [])
+
+    def test_calendar_bundles_select_their_own_firmware(self):
+        self.invoke('--target', BAND179, '--target', BAND230, '--firmware-tests',
+                    firmware_python='/mock/firmware-python')
+        calendar, calendar230, quickapp, lvgl = self.native_commands()
+        self.assertEqual(calendar[1]['RH_CALENDAR_TARGET'], '179')
+        self.assertEqual(calendar230[1]['RH_CALENDAR_TARGET'], '230')
+        self.assertEqual(quickapp[1]['RH_QUICKAPP_TARGET'], '230')
+        self.assertEqual(lvgl[1]['RESOURCE_HOOK_TARGET'], BAND230)
+        metadata = json.loads((self.output / 'validation.json').read_text())
+        self.assertEqual(metadata['native_firmware_suites'][BAND230],
+                         ['test_calendar_native', 'firmware_quickapp_icon', 'firmware_q66_230'])
+        self.assertEqual(metadata['font_reload_device_status'], 'NOT_PROBED')
 
     def test_p65_selects_exact_harness_and_enables_all_features_by_default(self):
         self.invoke('--target', P65, '--firmware-tests', firmware_python='/mock/firmware-python')

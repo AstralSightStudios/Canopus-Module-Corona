@@ -2752,6 +2752,8 @@ int main(int argc, char **argv) {
     assert(!strcmp((const char *)d->target_id, "xiaomi-band-10-3.1.33"));
 #elif defined(RH_TARGET_1043) && RH_TARGET_1043
     assert(!strcmp((const char *)d->target_id, "xiaomi-band-10-pro-3.101.043"));
+#elif defined(RH_TARGET_230) && RH_TARGET_230
+    assert(!strcmp((const char *)d->target_id, "xiaomi-band-11-4.100.230"));
 #elif defined(RH_TARGET_179) && RH_TARGET_179
     assert(!strcmp((const char *)d->target_id, "xiaomi-band-11-4.100.179"));
 #elif defined(RH_TARGET_177) && RH_TARGET_177

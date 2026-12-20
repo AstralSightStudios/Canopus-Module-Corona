@@ -1,0 +1,51 @@
+#ifndef RESOURCE_HOOK_Q66_230_H
+#define RESOURCE_HOOK_Q66_230_H
+
+/* Xiaomi Band 11 q66ys 4.100.230. See the exact target address map.
+ * AP SHA256: 44388c5afac1381767abd2c5e72605cb78b3697d9a812233d8f89369953c5f7c
+ * Calendar wrappers add the Thumb bit. Direct calls and callback comparisons
+ * retain it. Physical device NOT_PROBED.
+ */
+
+#define RH_CN_CLOCK 0x0c34d50cu
+#define RH_CN_LOCALTIME 0x0c34fdfcu
+#define RH_CN_ROOT_CREATE 0x0c380686u
+#define RH_CN_SIZE 0x0c387ba8u
+#define RH_CN_ROOT_STYLE 0x0c502e30u
+#define RH_CN_IMAGE_CREATE 0x0c3ae1d0u
+#define RH_CN_IMAGE_SOURCE 0x0c3b2c28u
+#define RH_CN_IMAGE_INFO 0x0c38e4e4u
+#define RH_CN_LABEL_CREATE 0x0c3ab2c4u
+#define RH_CN_LABEL_TEXT 0x0c3b3948u
+#define RH_CN_COLOR 0x0c387e84u
+#define RH_CN_TEXT_ALIGN 0x0c387ee6u
+#define RH_CN_FONT_STYLE 0x0c387ebau
+#define RH_CN_ALIGN 0x0c387788u
+#define RH_CN_FONT_RESOLVE 0x0c50939cu
+#define RH_CN_FONT_CREATE 0x0c4950b0u
+#define RH_CN_FONT_DESTROY 0x0c49258cu
+#define RH_CN_WEEKDAY 0x0c542da4u
+#define RH_CN_SNAPSHOT 0x0c6a3f48u
+#define RH_CN_SNAPSHOT_FREE 0x0c6a3fa4u
+#define RH_CN_OBJECT_DELETE 0x0c384e6cu
+#define RH_CN_GPU_FINISH 0x0c91fb0cu
+#define RH_CN_CACHE_SYNC 0x0c92fb74u
+#define RH_CN_CACHE_INVALIDATE 0x0c721158u
+#define RH_CN_PREMULTIPLY 0x0c908e98u
+#define RH_CN_INVALIDATE_BUF 0x0c8b8c94u
+#define RH_CN_GENERATE 0x0c547938u
+#define RH_CN_FONT_DAY 0x200c45fcu
+#define RH_CN_FONT_WEEK 0x200c5b08u
+#define RH_CN_RECEIPT_GENERATE 0x47f0e92du
+#define RH_CN_RECEIPT_GENERATE_NEXT 0x4b66b0ccu
+#define RH_CN_RECEIPT_CLOCK 0xb084b5b0u
+#define RH_CN_RECEIPT_LOCALTIME 0x460db5b0u
+#define RH_CN_RECEIPT_SNAPSHOT 0x4604b5f8u
+#define RH_CN_RECEIPT_FONT_CREATE 0x4ff0e92du
+#define RH_CN_RECEIPT_FONT_DESTROY 0x41f0e92du
+#define RH_CN_RECEIPT_GPU_FINISH 0x4c17b510u
+#define RH_CN_FONT_NAME_DAY 0x2cbc84cdu
+#define RH_CN_FONT_NAME_WEEK 0x2cbc84bdu
+#define RH_CN_FONT_FALLBACK 0x2ca13fe8u
+
+#endif

@@ -17,7 +17,7 @@ import struct
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("target", choices=("043", "155"))
+    parser.add_argument("target", choices=("043", "155", "230"))
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
     if args.output.exists() and any(args.output.iterdir()):
@@ -43,7 +43,7 @@ def main():
         manifest = {"format": "canopus-resource-pack", "formatVersion": 1,
                     "themeId": theme, "name": f"验收主题 {i:02d}", "author": "Canopus 测试",
                     "version": "1.0.0", "versionCode": 1, "description": "原生列表、排序与图标预览验收",
-                    "targets": ["xiaomi-band-10-pro-3.101.043" if args.target == "043" else "xiaomi-band-11-4.100.155"],
+                    "targets": ["xiaomi-band-10-pro-3.101.043" if args.target == "043" else f"xiaomi-band-11-4.100.{args.target}"],
                     "mappings": mappings, "backgrounds": {"controlCenter": {"mode": "image", "image": "tile.bin"}}}
         save(f"themes/{theme}/corona.json", manifest)
         color = ((50 + i * 29) % 220 + 30, (80 + i * 37) % 220 + 30, (100 + i * 41) % 220 + 30)

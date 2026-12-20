@@ -78,9 +78,10 @@ class FontTargetContract(unittest.TestCase):
                     self.assertEqual(macros[name], expected)
 
     def test_face_payload_size_and_vector_drop_abi(self):
-        for target in ('139', '155', '1043', '1028', '1033'):
+        for target in ('139', '155', '230', '1043', '1028', '1033'):
             command = [os.environ.get('CC', 'cc'), '-E', '-dM', '-x', 'c',
                        f'-DRH_TARGET_155={int(target == "155")}',
+                       f'-DRH_TARGET_230={int(target == "230")}',
                        f'-DRH_TARGET_1043={int(target == "1043")}',
                        f'-DRH_TARGET_1028={int(target == "1028")}',
                        f'-DRH_TARGET_1033={int(target == "1033")}',

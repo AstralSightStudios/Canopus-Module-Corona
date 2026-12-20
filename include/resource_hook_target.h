@@ -2,7 +2,7 @@
 #define RESOURCE_HOOK_TARGET_H
 
 /* Exact AP-image addresses, not a version-range ABI. Callable addresses carry
- * the Thumb bit. Default remains 4.100.139; .155/.177/.179 require their
+ * the Thumb bit. Default remains 4.100.139; .155/.177/.179/.230 require their
  * respective RH_TARGET_* flag; 10 Pro 3.101.043 requires RH_TARGET_1043 and
  * REDMI Watch 6 3.100.043 requires RH_TARGET_P65, with matching Canopus headers.
  * Static evidence and hardware gates:
@@ -10,6 +10,7 @@
  * targets/xiaomi-band-11-4.100.155/ui-reload-audit.md, and
  * targets/xiaomi-band-10-pro-3.101.043/ui-reload-audit.md. */
 #if ((defined(RH_TARGET_N67) && RH_TARGET_N67) + \
+     (defined(RH_TARGET_230) && RH_TARGET_230) + \
      (defined(RH_TARGET_179) && RH_TARGET_179) + \
      (defined(RH_TARGET_177) && RH_TARGET_177) + \
      (defined(RH_TARGET_155) && RH_TARGET_155) + \
@@ -54,6 +55,8 @@
 #include "resource_hook_target_1028.h"
 #elif defined(RH_TARGET_1033) && RH_TARGET_1033
 #include "resource_hook_target_1033.h"
+#elif defined(RH_TARGET_230) && RH_TARGET_230
+#include "resource_hook_target_230.h"
 #elif defined(RH_TARGET_179) && RH_TARGET_179
 #include "resource_hook_target_179.h"
 #elif defined(RH_TARGET_177) && RH_TARGET_177
@@ -246,7 +249,7 @@
 #define RH_FW_FONT_RESOLVE_PATH   0x0c490eddu
 #endif
 
-#endif /* .177/.179 versus legacy targets */
+#endif /* .177/.179/.230 versus legacy targets */
 /* Feature capability is exact-target based; never enable on .043. */
 #if defined(RH_TARGET_P65) && RH_TARGET_P65
 #define RH_Q66_BACKGROUND 0
@@ -263,6 +266,10 @@
 #include "resource_hook_q66_1033.h"
 #include "resource_hook_o66_1033.h"
 #include "resource_hook_o66.h"
+#elif defined(RH_TARGET_230) && RH_TARGET_230
+#define RH_Q66_BACKGROUND 1
+#define RH_Q66_CALENDAR 1
+#include "resource_hook_q66_230.h"
 #elif defined(RH_TARGET_179) && RH_TARGET_179
 #define RH_Q66_BACKGROUND 1
 #define RH_Q66_CALENDAR 1

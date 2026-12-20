@@ -2,7 +2,7 @@
 
 Font hot reload is part of the default Resource Hook module for
 `xiaomi-band-11-4.100.139`, `xiaomi-band-11-4.100.155`,
-`xiaomi-band-11-4.100.177`, `xiaomi-band-11-4.100.179` and
+`xiaomi-band-11-4.100.177`, `xiaomi-band-11-4.100.179`, `xiaomi-band-11-4.100.230`,
 `xiaomi-band-10-pro-3.101.043` and `redmi-watch-6-3.100.043`. There is no experimental compile option or
 registry-only fallback. No automatic page rebuild, GPU wait/reset or global
 cache drop is added.
@@ -14,10 +14,9 @@ recovers its 45 identities, including startup-copied PSRAM callbacks. Its face
 payload is 24 bytes rather than 28; vector key-drop takes the object in r1.
 These are explicit target contracts, not a blanket relocation delta.
 
-The [.179 target record](../targets/xiaomi-band-11-4.100.179/README.md)
-pins its AP hash and individually mapped font/cache identities. Its adapter is
-static recovery only: **NOT_PROBED**, with no inherited device acceptance or
-framework API approval from earlier targets.
+The .179 and .230 target records pin the AP hashes and individually mapped
+font/cache identities. Both font adapters have **NOT_PROBED** device status.
+See the corresponding `targets/<target>/address-map.json` for exact identities.
 
 The [P65 font audit](../targets/redmi-watch-6-3.100.043/font-reload-audit.md)
 records its 32-byte FreeType context, count-cache links, draw-unit queues and

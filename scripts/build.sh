@@ -16,8 +16,9 @@ case "$TARGET_ID" in
         fi
         ;;
     xiaomi-band-10-3.1.28|xiaomi-band-10-3.1.33) PROFILE=band10 ;;
+    xiaomi-band-11-4.100.230) PROFILE=band11-230 ;;
     xiaomi-band-11-4.100.155|xiaomi-band-10-pro-3.101.043|xiaomi-band-11-4.100.179|redmi-watch-6-3.100.043) ;;
-    *) printf 'Unsupported Manager target: %s (supported: Band11 .155/.179, Band10 3.1.28/3.1.33, Band10 Pro .043, REDMI Watch 6 .043, Band9 Pro 3.1.190 test)\n' "$TARGET_ID" >&2; exit 1 ;;
+    *) printf 'Unsupported Manager target: %s (supported: Band11 .155/.179/.230, Band10 3.1.28/3.1.33, Band10 Pro .043, REDMI Watch 6 .043, Band9 Pro 3.1.190 test)\n' "$TARGET_ID" >&2; exit 1 ;;
 esac
 # One complete product per exact target. Refuse stale product selectors,
 # including explicit zero, rather than silently changing their old semantics.

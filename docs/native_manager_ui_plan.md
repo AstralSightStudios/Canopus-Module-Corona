@@ -23,6 +23,7 @@
 4. **首批支持与模拟器验证目标**：
    - `xiaomi-band-10-pro-3.101.043`（`336×480` 方屏）
    - `xiaomi-band-11-4.100.155`（`212×520` 胶囊屏）
+   - `xiaomi-band-11-4.100.230` 使用 q66ys 精确 AP 和 212×520 布局。Mirage 已验证安装、激活、单主题详情和重载响应，实机状态为 `NOT_PROBED`。复现步骤见 `targets/xiaomi-band-11-4.100.230/README.md`。
    - 新增构建目标 `xiaomi-band-11-4.100.179`：复用 Band 11 布局与 ABI 2 模块入口，使用独立的精确固件地址和回执指纹。宿主检查、静态固件核对与交付校验单独记录；现有 `.043` / `.155` Mirage 场景不代表 `.179` 验收，`.179` 实机与 Mirage 状态仍为 `NOT_PROBED`。见 [.179 适配记录](../targets/xiaomi-band-11-4.100.179/README.md)。
 
 ---
@@ -445,7 +446,7 @@ Band 11 (.155, 212x520)                 Band 10 Pro (.043, 336x480)
 - **`src/manager_ui.c`**：
   - 通过 `publish_native_app_stage` 的两个独立阶段登记 `ctx->ui->set_entry` 与 `ctx->launcher->register_app`；登记接口返回正数 app ID，模块对外仍将成功规范为 0。
   - 实现 `ROUTE_INDEX`、`ROUTE_RESOURCES`、`ROUTE_RESOURCE_DETAIL`、`ROUTE_MIX_MATCH`、`ROUTE_MIX_MATCH_SELECT`、`ROUTE_DELETE` 的树构建与增量提交；传输进度以横幅卡片形式内嵌 `ROUTE_RESOURCES`（见 §4.7），不占用独立路由。
-  - 错误页保留标题返回，内部返回由模块消费；替换页面提交失败时恢复原路由、条目数和错误信息，连续返回不会因不可见的首页状态退出应用。仅首页的 `on_back` 允许框架关闭页面。配套 Supervisor 在 `.155` / `.179` / `.043` 的模块页面绑定系统右滑完成回调，复用相同层级；接管后阻止固件再次关闭页面，普通手势中间阶段不退栈。精确 ABI 静态证据见 Canopus `docs/investigations/native-system-back.md`。
+  - 错误页保留标题返回，内部返回由模块消费；替换页面提交失败时恢复原路由、条目数和错误信息，连续返回不会因不可见的首页状态退出应用。仅首页的 `on_back` 允许框架关闭页面。配套 Supervisor 在 `.155` / `.179` / `.230` / `.043` 的模块页面绑定系统右滑完成回调，复用相同层级；接管后阻止固件再次关闭页面，普通手势中间阶段不退栈。精确 ABI 静态证据见 Canopus `docs/investigations/native-system-back.md`。
   - 实现长按拖拽排序（`CAPTURE` + `TRANSLATE` + 边缘 `SCROLL_TO`）、删除确认页跳转与事务、虚拟滚动窗口切换与 `scroll_y` 记忆恢复。
   - 多页切换依赖配套 Supervisor 的 `on_resume` / `on_pause` entry 回调：导航成功仅表示受理，绘制由目的页的新 UI 上下文驱动；暂停清空旧 UI 引用，返回首页保留模型和重载反馈，子页销毁不关闭应用。配套宿主在独立前台心跳执行导航/关闭，避免在事件或绘制 CANCEL 回调里释放外层仍在使用的对象。旧版 Supervisor 无法接受此扩展入口，必须一起更新。依赖 Canopus `ds-newdevice-supports` 分支的 `af4f9b30`（`fix(ui): hand off module page contexts across firmware transitions`）或包含该提交的后续版本。
 

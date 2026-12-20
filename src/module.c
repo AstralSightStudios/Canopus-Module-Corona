@@ -32,6 +32,8 @@
 #define RH_TARGET_ID RH_TARGET_ID_O66
 #elif defined(RH_TARGET_1043) && RH_TARGET_1043
 #define RH_TARGET_ID "xiaomi-band-10-pro-3.101.043"
+#elif defined(RH_TARGET_230) && RH_TARGET_230
+#define RH_TARGET_ID "xiaomi-band-11-4.100.230"
 #elif defined(RH_TARGET_179) && RH_TARGET_179
 #define RH_TARGET_ID "xiaomi-band-11-4.100.179"
 #elif defined(RH_TARGET_177) && RH_TARGET_177

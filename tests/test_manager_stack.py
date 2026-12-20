@@ -28,7 +28,7 @@ def ensure_strings_header(directory: Path) -> Path:
 @unittest.skipUnless(CLANG, "ARM clang is required for stack-usage verification")
 class ManagerStack(unittest.TestCase):
     def test_empty_page_stack_budget(self):
-        for target in (155, 179, 1043, 1028, "P65", "N67"):
+        for target in (155, 179, 230, 1043, 1028, "P65", "N67"):
             with self.subTest(target=target), tempfile.TemporaryDirectory(prefix="corona-stack-") as tmp:
                 i18n_inc = ensure_strings_header(Path(tmp))
                 frames = {}

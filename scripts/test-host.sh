@@ -65,21 +65,10 @@ CC="$CC" python3 "$ROOT/tests/test_p67_battery.py"
 "$ROOT/build/test_module_1043_diagnostics" --blur-diagnostics
 # Compile the actual shared transaction for each exact address selection.
 # Fonts and backgrounds are ordinary runtime features on all exact targets.
-for target in 139 155 177 179 1043 1028 1033; do
-    if [ "$target" = 179 ]; then
-        TARGET_DEFINE=-DRH_TARGET_179=1
-    elif [ "$target" = 177 ]; then
-        TARGET_DEFINE=-DRH_TARGET_177=1
-    elif [ "$target" = 1043 ]; then
-        TARGET_DEFINE=-DRH_TARGET_1043=1
-    elif [ "$target" = 1028 ]; then
-        TARGET_DEFINE=-DRH_TARGET_1028=1
-    elif [ "$target" = 1033 ]; then
-        TARGET_DEFINE=-DRH_TARGET_1033=1
-    elif [ "$target" = 155 ]; then
-        TARGET_DEFINE=-DRH_TARGET_155=1
-    else
-        TARGET_DEFINE=
+for target in 139 155 177 179 230 1043 1028 1033; do
+    TARGET_DEFINE=
+    if [ "$target" != 139 ]; then
+        TARGET_DEFINE=-DRH_TARGET_${target}=1
     fi
     "$CC" -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined \
         $TARGET_DEFINE -I"$ROOT/include" "$ROOT/src/resource_hook.c" "$ROOT/src/config.c" \
@@ -153,6 +142,7 @@ python3 "$ROOT/tests/test_delivery.py" FirmwareSelection
 python3 "$ROOT/tests/test_config_cli.py"
 python3 "$ROOT/tests/test_target_receipts.py"
 python3 "$ROOT/tests/test_target_179.py"
+python3 "$ROOT/tests/test_target_230.py"
 python3 "$ROOT/tests/test_target_1028.py"
 python3 "$ROOT/tests/test_target_1033.py"
 python3 "$ROOT/tests/test_p65_capabilities.py"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Corona native manager acceptance on real Mirage firmware (.043 / .155 / p65).
+"""Corona native manager acceptance on real Mirage firmware (.043 / .155 / .230 / p65).
 
 One target per invocation; run two processes with separate --library and --work.
 Consumes prebuilt production installer resources and an immutable .canopus package.
@@ -54,7 +54,7 @@ def executable(env, candidates):
 
 def arguments():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("target", choices=("043", "155", "p65"))
+    parser.add_argument("target", choices=("043", "155", "230", "p65"))
     parser.add_argument("--canopus-root", type=Path, default=Path(os.environ.get("CANOPUS_ROOT", ROOT.parent / "Canopus-Private")))
     parser.add_argument("--library", type=Path, required=True)
     parser.add_argument("--work", type=Path, required=True)
@@ -83,7 +83,7 @@ def arguments():
         parser.error("--work must be empty so stale evidence cannot pass assertions")
     if args.installer_dir is None:
         family = {"043": "xiaomi-band-10-pro", "155": "xiaomi-band-11",
-                  "p65": "redmi-watch"}[args.target]
+                  "230": "xiaomi-band-11", "p65": "redmi-watch"}[args.target]
         args.installer_dir = args.canopus_root / "watchfaces/canopus-installer-prod" / family
     return parser, args
 
@@ -99,6 +99,7 @@ def configure(args):
         "/Volumes/EXT0/Mirage/AstroBoxBridge/target/smoke", mirage / "AstroBoxBridge/target/smoke"]))
     os.environ["FACETORY_PACKAGER"] = str(executable("FACETORY_PACKAGER", [
         "/Volumes/EXT0/GitHub/facetory/rust/target/debug/examples/package_lua_watchface",
+        ROOT.parent / "Facetory/rust/target/debug/examples/package_lua_watchface",
         home / "develop/flutter/Facetory/rust/target/debug/examples/package_lua_watchface",
         home / "develop/flutter/Facetory/rust/target/release/examples/package_lua_watchface",
         home / "develop/Flutter/Facetory/rust/target/debug/examples/package_lua_watchface",
@@ -142,7 +143,12 @@ def configure(args):
         close_page = ("tap", (30, 28))
         reboot_before_pages = False
 
-    ui.P = {"043": ui.Band10Pro, "155": ui.Band11, "p65": RedmiWatch6}[args.target]
+    class Band11_230(ui.Band11):
+        name = "230"
+        target = "xiaomi-band-11-4.100.230"
+        firmware = "miwear.watch.q66ys_v4.100.230_full_8935222e"
+
+    ui.P = {"043": ui.Band10Pro, "155": ui.Band11, "230": Band11_230, "p65": RedmiWatch6}[args.target]
     ui.P.device = f"corona-manager-{args.target}-{time.time_ns()}"
     ui.M = {"id": "corona"}
     return ui, native

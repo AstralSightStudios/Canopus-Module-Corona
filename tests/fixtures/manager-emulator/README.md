@@ -1,6 +1,6 @@
 # Corona Manager Mirage fixtures
 
-These fixtures target the real `.043` / `.155` firmware in Mirage. They are not host-rendered UI screenshots and do not establish device performance or production approval.
+These fixtures target the real `.043` / `.155` / `.230` firmware in Mirage. They are not host-rendered UI screenshots and do not establish device performance or production approval.
 
 Generate a fresh module-private seed tree, then run one process per target with **different** library and evidence directories:
 
@@ -15,9 +15,11 @@ python3 scripts/test-manager-emulator.py 155 \
   --scenario tests/fixtures/manager-emulator/155.json
 ```
 
+For q66ys `4.100.230`, select `230` in both scripts and import the extracted `miwear.watch.q66ys_v4.100.230_full_8935222e` directory. Use `230-empty.json` for a fresh install with the Chinese catalog and matching `.230` installer resources. It checks the plain system row, home status, navigation and reload. The seeded scenarios use the `.155` coordinates on the shared 212×520 panel.
+
 For `.043`, use `043`, its own library/work/seed, and the local `miwear.watch.p67tc_v3.101.043_full_a4ce8564` firmware directory. `MIRAGECTL`, `MAB_SMOKE`, `FACETORY_PACKAGER`, `MIRAGE_QEMU` and `CANOPUS_ROOT` override tool/check-out discovery. `MAB_SMOKE` must use the current native Canopus Core API and package limit; a bridge accepting only `watchface` / `quickapp` is insufficient. The harness pins the input package to `evidence/corona-input.canopus` and installs that copy, recording module, bridge and QEMU hashes. Production installer resources default to the matching family in `Canopus-Private`; `--installer-dir` accepts an explicitly prepared directory. The harness does not build dependencies or edit that checkout.
 
-For the fresh-install regression, omit `--seed-dir` and use `043-empty.json` or `155-empty.json` with the production package. These scenarios check the system row, built-in mixed choices, repeated push/pop and the unchanged home body after returning; they do not require the compile-only probe hook. A pixel/screenshot pass remains emulator evidence, not a device reboot guarantee.
+For the fresh-install regression, omit `--seed-dir` and use `043-empty.json`, `155-empty.json` or `230-empty.json` with the production package. These scenarios check the system row, built-in mixed choices, repeated push/pop and the unchanged home body after returning; they do not require the compile-only probe hook. A pixel/screenshot pass remains emulator evidence, not a device reboot guarantee.
 
 The seed contains forty synthetic installed themes, one system divider, forty-one resource paths, two explicit mixed choices, and a protected first package. Tiny preview images are procedural LVGL v9 ARGB8888 tiles; no firmware resource images are included. The real target calendar path is a resource key so the default/theme preview can be compared against the original system image. Fixture generation writes only the requested empty output directory.
 

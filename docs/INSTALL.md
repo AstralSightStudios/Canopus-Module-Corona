@@ -3,7 +3,7 @@
 **0.3.2 升级要求**：模块 ID 保持 `corona`，`version_code = 5`，数据目录保持 `/data/canopus/m.corona/`。原生页面（0.3.1 起）依赖 Canopus `ds-newdevice-supports` 的 `af4f9b30` 或包含该提交的后续版本；先更新对应固件的 Supervisor，再安装 `corona-0.3.2.canopus`。只更新模块而保留旧 Supervisor，无法注册新增的页面恢复/暂停回调。
 
 适用交付：Canopus-Module-Resource-Hook **0.3.2**，支持 Xiaomi Band 11
-**4.100.139 / 4.100.155 / 4.100.177 / 4.100.179**、Xiaomi Band 10 Pro **3.101.043**
+**4.100.139 / 4.100.155 / 4.100.177 / 4.100.179 / 4.100.230**、Xiaomi Band 10 Pro **3.101.043**
 与 REDMI Watch 6 **3.100.043**。各固件使用独立
 ELF 和收据，不能混用。新版模块交付为 `.canopus` 包，包含按精确 target 绑定的
 ELF 和无签名 CMI2 回执。AstroBox 的 Canopus 入口查询设备 target，选择对应产物，
@@ -12,6 +12,8 @@ Supervisor 的安装表盘只负责引导框架，模块无需安装表盘。`.0
 提交 `219fcb9` 的 target pack（revision 8），该版本已补齐模块依赖的两项精确 XIP 跳板。
 四目标统一包及 `.043` 原生完整交付已通过宿主与产物校验，尚未实机验证；
 详情见 [构建状态](../README.md#常用命令)。
+`.230` 仅适用于 q66ys，需已正常运行的同版本 Canopus Supervisor。已在 Mirage 验证原生 Manager 安装、激活、主题详情和重载。日历和快应用已通过指令测试，实机尚待验证。
+
 `.179` 新增精确静态适配与原生 Manager 构建，设备状态为 **NOT_PROBED**；
 必须使用匹配的 `.179` Supervisor 和 revision **2** 的框架 target pack；
 revision 2 通过独立静态证据补齐可见区域函数的 Thumb 身份并记为 STATIC_RECOVERED，
@@ -52,6 +54,7 @@ P65 `3.100.043` 的图片、快应用图标、字体、日历、四区域背景�
   - `.139`：`31ce82257f7c127950dc5070b86316730cf468a41f0d004559e41e7d923b2c74`
   - `.155`：`ea0bdf1920cb30223d616432af00565ca67622e6468328f5eab155f8cdc2fb9f`
   - `.177`：`ff74c6f467529963b6afd40669437d8ec39a02e48c10d0893739847b3ba3dc2b`
+  - `.230`：`44388c5afac1381767abd2c5e72605cb78b3697d9a812233d8f89369953c5f7c`
   - `.179`：`307adabe0ff61c77be73d045a8260e279cddd131c7a535a2678eb34199278a2b`
   - `10 Pro .043`：`519307675665e4866d722a8119a98589c397b614ac3294cb87bfc86de45756ec`
   - `P65 .043`：`a19b601477569765103eaf468b937bd8026b4d68ffa5c896bde222a79e475858`
@@ -69,7 +72,7 @@ shasum -a 256 -c SHA256SUMS
 ```
 
 `.139` 包将命令中的目标改为 `xiaomi-band-11-4.100.139`。校验器默认 `.139`，
-不会从不可信收据自动猜测目标；其他固件（包括 `.179`）必须显式指定。固件升级前先禁用旧模块并完整
+不会从不可信收据自动猜测目标；其他固件（包括 `.179` 和 `.230`）必须显式指定。固件升级前先禁用旧模块并完整
 重启，再按新固件重新部署匹配的 Supervisor 和模块，不要只给旧 ELF 换收据。
 
 CMI2 校验模块 ID、版本、生命周期、精确 target、固件 SHA-256 以及 ELF 大小和 SHA-256。
@@ -204,6 +207,7 @@ miwear。
 
 ```sh
 sh scripts/build.sh xiaomi-band-11-4.100.155
+sh scripts/build.sh xiaomi-band-11-4.100.230
 ./build/check-config examples/mappings.tsv /resource/icons/a.bin
 ```
 

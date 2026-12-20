@@ -61,6 +61,8 @@ class FirmwareSelection(unittest.TestCase):
         self.assertEqual(self.suites('xiaomi-band-10-3.1.28'), {})
         self.assertEqual(self.suites('xiaomi-band-10-3.1.33'), {})
         self.assertEqual(set(self.suites('xiaomi-band-11-4.100.179')), {'test_calendar_native'})
+        self.assertEqual(set(self.suites('xiaomi-band-11-4.100.230')),
+                         {'test_calendar_native', 'firmware_quickapp_icon', 'firmware_q66_230'})
         self.assertEqual(set(self.suites('redmi-watch-6-3.100.043')), {'firmware_p65', 'firmware_p65_features', 'firmware_p65_font', 'test_p65_calendar_native', 'test_p65_blur'})
 
     def write_payload_metadata(self, directory, target):
@@ -187,6 +189,7 @@ class Delivery(unittest.TestCase):
                                  ['resources/common/logo.bin'])
             else:
                 files = tomllib.loads((ROOT / 'Canopus.toml').read_text())['resources']['files']
+                files.append('build/i18n/i18n.bin')
             for relative in files:
                 resource = ROOT / relative
                 self.assertEqual(archive.extractfile('resources/common/' + resource.name).read(),
@@ -217,7 +220,7 @@ class Delivery(unittest.TestCase):
         else:
             self.assertTrue(metadata['font_reload'])
             self.assertEqual(metadata['font_reload_device_status'],
-                             'NOT_PROBED' if p65 or TARGET.endswith(('4.100.177', '4.100.179', '3.1.28', '3.1.33')) else 'USER_REPORTED_PASS')
+                             'NOT_PROBED' if p65 or TARGET.endswith(('4.100.177', '4.100.179', '4.100.230', '3.1.28', '3.1.33')) else 'USER_REPORTED_PASS')
         self.assertEqual(metadata['receipt_format_version'], 2)
         self.assertEqual(metadata['format'], 'elf-cmi2')
         if p65 or TARGET in ('xiaomi-band-10-3.1.28', 'xiaomi-band-10-3.1.33'):
@@ -246,7 +249,7 @@ class Delivery(unittest.TestCase):
                     if item.is_file() and item.suffix in ('.json', '.md')]
         if TARGET == N67:
             self.assertEqual((PAYLOAD / 'INSTALL.md').read_bytes(), (source / 'README.md').read_bytes())
-        elif TARGET != 'redmi-watch-6-3.100.043' and not TARGET.endswith(('4.100.177', '4.100.179', '3.1.28', '3.1.33')):
+        elif TARGET != 'redmi-watch-6-3.100.043' and not TARGET.endswith(('4.100.177', '4.100.179', '4.100.230', '3.1.28', '3.1.33')):
             self.assertTrue(any(item.name.startswith('font-reload') for item in expected))
         for item in expected:
             self.assertEqual((PAYLOAD / 'evidence' / item.name).read_bytes(), item.read_bytes())
