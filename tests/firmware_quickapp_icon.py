@@ -359,6 +359,26 @@ class QuickAppIconNative(unittest.TestCase):
                     self.assertEqual(self.call(), -1)
                     self.assertFalse(self.native_called())
 
+    def test_1043_ram_service_table_copy(self):
+        if '1043' not in self.firmware:
+            return
+        self.machine('1043')
+        table = self.target['service']
+        copy = 0x3c483e80
+        self.u.mem_write(copy, bytes(self.u.mem_read(table, 34 * 4)))
+        self.word(copy + 13 * 4, 0x3c500001)
+        self.word(self.target['service_slot'], copy)
+        self.assertEqual(self.call(), 1)
+        self.assertTrue(self.native_called())
+        self.word(copy + 3 * 4, 0)
+        self.assertEqual(self.call(), -1)
+        self.assertFalse(self.native_called())
+        self.word(copy + 3 * 4, self.target['lookup'])
+        for i in (0, 1, 2, 4, 5):
+            self.word(copy + i * 4, 0)
+        self.assertEqual(self.call(), -1)
+        self.assertFalse(self.native_called())
+
     def test_absent_uninitialized_and_exact_service_guards(self):
         for version in self.firmware:
             for fault, expected in (('service-null', 0), ('service-wrong', -1),
@@ -523,7 +543,10 @@ class QuickAppIconNative(unittest.TestCase):
                  (('/data/quickapp/app/' if version == '1043' else '/data/app/')
                   + PACKAGE + '/icon.bin', -2),
                  ('internal://files/icon.bin', -2), ('/resource/icon.bin', -2),
-                 (root + '../icon.bin', -1), (root + './icon.bin', -1),
+                 (root + '../icon.bin', -1), (root + './icon.bin', 1),
+                 (root + 'common/./icon.bin', 1), (root + '././icon.bin', 1),
+                 (root + '.', -1), (root + './', -1),
+                 (root + './../icon.bin', -1), (root + './icon.png', -2),
                  (root + 'a//icon.bin', -1), (root + 'icon.bin?x', -2),
                  (root + 'icon\\.bin', -1), (root + 'icon\n.bin', -1),
                  (root + 'icon\x7f.bin', -1), (root + 'icon:.bin', -1),
@@ -538,6 +561,10 @@ class QuickAppIconNative(unittest.TestCase):
                 with self.subTest(version=version, path=path):
                     self.machine(version, path=path)
                     self.assertEqual(self.call(), expected)
+                    if expected == 1:
+                        expected_out = '/'.join(s for s in path.split('/') if s != '.').encode()
+                        self.assertEqual(bytes(self.u.mem_read(self.output, len(expected_out) + 1)),
+                                         expected_out + b'\0')
 
     def test_opaque_keys_use_native_hash_and_exact_record_identity(self):
         packages = ['', '.', '..', '../bad', 'white space',

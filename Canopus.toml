@@ -1,8 +1,8 @@
 schema = 1
 [module]
 id = "corona"
-version = "0.3.10"
-version_code = 13
+version = "0.3.11"
+version_code = 14
 kind = "target"
 language = "c"
 lifecycle = "resident-after-activation"

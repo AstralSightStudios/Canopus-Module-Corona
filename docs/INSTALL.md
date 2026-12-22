@@ -324,7 +324,7 @@ stop/deactivate 在安装后返回 SDK 的 `CANOPUS_RESULT_REBOOT_REQUIRED`。
   先禁用旧模块并完整重启，确认它不再恢复后再安装新模块；不能同时启用两者。
 - 框架 module ID、registration、receipt、registry 统一为 `corona`；快应用包名与主题目录
   仍使用 `ng.lst.corona`。
-- semver 为 0.3.10，`version_code` 为 13，CMI2 格式版本为 2（176 字节）。
+- semver 为 0.3.11，`version_code` 为 14，CMI2 格式版本为 2（176 字节）。
   后续升级需增加 `version_code`；同版本返回 `STAGE_DUPLICATE(-105)`，
   低版本返回 `STAGE_DOWNGRADE(-109)`，更高版本安装成功后重启生效。
 

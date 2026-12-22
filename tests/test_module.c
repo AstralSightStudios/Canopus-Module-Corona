@@ -38,6 +38,8 @@ static int fail_result_write, fail_result_open, fail_result_after;
 static char startup_record[2049];
 static unsigned startup_position, startup_writes, startup_opens;
 static int fail_startup_open, fail_startup_write, clobber_startup_errno;
+static char quickapp_diag_record[2048];
+static unsigned quickapp_diag_position, quickapp_diag_opens, quickapp_diag_writes;
 #if defined(RH_TARGET_1043) && RH_TARGET_1043 && \
     defined(RH_P67_BLUR_DIAGNOSTICS) && RH_P67_BLUR_DIAGNOSTICS
 static char blur_record[1024];
@@ -250,6 +252,15 @@ int rh_platform_quickapp_icon_path(const char *package, char out[RH_PATH]) {
     }
     return quickapp_result;
 }
+int rh_platform_quickapp_icon_diag(char raw[RH_PATH]) {
+    assert(!locked && raw);
+    raw[0] = 0;
+    return 0;
+}
+void rh_platform_quickapp_icon_diag_words(uint32_t words[4]) {
+    assert(!locked && words);
+    words[0] = 0; words[1] = 0; words[2] = 0; words[3] = 0;
+}
 #define CALENDAR_RESOURCE "/resource/calendar/background.bin"
 int rh_platform_calendar_affected(const struct rh_mapping_view *previous,
                                   const struct rh_mapping_view *current) {
@@ -418,6 +429,13 @@ static int32_t fs_open(const struct canopus_context_v1 *ctx, const char *path, u
         memset(startup_record, 0, sizeof(startup_record));
         return 15;
     }
+    if (!strcmp(path, "/data/offlinelog/resource-hook-quickapp.log")) {
+        assert(!locked);
+        quickapp_diag_opens++;
+        quickapp_diag_position = 0;
+        memset(quickapp_diag_record, 0, sizeof(quickapp_diag_record));
+        return 20;
+    }
     if (!strcmp(path, RH_CONTROL_RESPONSE_PATH)) {
         assert(mode == CANOPUS_FS_WRITE);
         if (fail_result_open) return -1;
@@ -548,6 +566,15 @@ static int32_t fs_write(const struct canopus_context_v1 *ctx, int32_t fd, const 
         startup_position += size;
         return (int)size;
     }
+    if (fd == 20) {
+        assert(!locked);
+        quickapp_diag_writes++;
+        if (size > 29u) size = 29u;
+        assert(quickapp_diag_position + size < sizeof(quickapp_diag_record));
+        memcpy(quickapp_diag_record + quickapp_diag_position, data, size);
+        quickapp_diag_position += size;
+        return (int)size;
+    }
     if(fd==14) {
         assert(!locked);
         if (reenter_result_write) {
@@ -568,7 +595,7 @@ static int32_t fs_write(const struct canopus_context_v1 *ctx, int32_t fd, const 
 }
 static int32_t fs_close(const struct canopus_context_v1 *ctx, int32_t fd) {
     assert(ctx == &test_context && !locked);
-    if(fd==14 || fd==15) return 0;
+    if(fd==14 || fd==15 || fd==20) return 0;
 #if RH_NATIVE_MANAGER
     if (fd == 18 || fd == 19) return 0;
 #endif
@@ -1620,7 +1647,7 @@ static void font_status(int32_t result, uint32_t pending, uint32_t changed) {
 static int test_font_integration(void) {
     struct canopus_module_descriptor_v1 *d = &canopus_module_descriptor;
     unsigned before;
-    assert(!strcmp((const char *)d->build_id, "resource-hook-0.3.10"));
+    assert(!strcmp((const char *)d->build_id, "resource-hook-0.3.11"));
     font_status(0, 0, 0);
     font_rc = 1;
     assert(d->activate(&test_context) == 0);
@@ -1918,6 +1945,8 @@ static int test_quickapp_integration(void) {
     quickapp_result = -1;
     fire_timers(1000u);
     quickapp_count(2);
+    assert(strstr(quickapp_diag_record, "error=-2104 rc=-8\n"));
+    assert(strstr(quickapp_diag_record, "resolve_rc=-1 stage=0\n"));
     quickapp_open((QUICKAPP_ICON2) + 1, (RH_THEME_ROOT "quick/icon.bin") + 1);
     quickapp_result = 1; quickapp_path = "/resource/not-a-launcher-icon.bin";
     fire_timers(1000u);
@@ -2742,8 +2771,8 @@ int main(int argc, char **argv) {
     assert(d->struct_size == sizeof(*d) && d->abi_major == CANOPUS_ABI_MAJOR &&
            d->abi_minor == CANOPUS_ABI_MINOR);
     assert(!strcmp((const char *)d->module_id, "corona"));
-    assert(!strcmp((const char *)d->module_version, "0.3.10"));
-    assert(!strcmp((const char *)d->build_id, "resource-hook-0.3.10"));
+    assert(!strcmp((const char *)d->module_version, "0.3.11"));
+    assert(!strcmp((const char *)d->build_id, "resource-hook-0.3.11"));
 #if defined(RH_TARGET_P65) && RH_TARGET_P65
     assert(!strcmp((const char *)d->target_id, "redmi-watch-6-3.100.043"));
 #elif defined(RH_TARGET_1028) && RH_TARGET_1028

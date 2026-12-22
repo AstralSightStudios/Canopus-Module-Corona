@@ -19,4 +19,19 @@
  */
 int rh_platform_quickapp_icon_path(const char *package, char out[RH_PATH]);
 
+/* Bounded detail for the most recent lookup failure (no I/O, no mutation).
+ * raw receives the registered pathname when one was read (empty otherwise).
+ * Returns a stable stage code or 0 after success/absent/service-uninitialized:
+ *   1 invalid output/package byte or length, 2 service table mismatch,
+ *   3 registry inconsistent (transient), 4 app record invalid/replaced,
+ *   5 icon string unreadable/replaced, 6 registered path relative,
+ *   7 normalize_path rejected, 8 valid_icon_path rejected,
+ *   9 package identity mismatch. */
+int rh_platform_quickapp_icon_diag(char raw[RH_PATH]);
+
+/* Diagnostic addresses/words captured on the most recent lookup:
+ * words[0]=*QA_SERVICE_SLOT, words[1]=*(QA_SERVICE+12),
+ * words[2]=*(service+12) when readable (else 0), words[3]=*QA_REGISTRY_SLOT. */
+void rh_platform_quickapp_icon_diag_words(uint32_t words[4]);
+
 #endif

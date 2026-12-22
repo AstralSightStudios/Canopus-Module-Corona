@@ -7,6 +7,15 @@ int rh_platform_quickapp_icon_path(const char *package, char out[RH_PATH]) {
     if (out) out[0] = 0;
     return -2;
 }
+int rh_platform_quickapp_icon_diag(char raw[RH_PATH]) {
+    if (raw) raw[0] = 0;
+    return 0;
+}
+void rh_platform_quickapp_icon_diag_words(uint32_t words[4]) {
+    if (words) {
+        words[0] = 0; words[1] = 0; words[2] = 0; words[3] = 0;
+    }
+}
 #else
 /* Independently recovered from the exact AP IDBs, not a relocation rule.
  * Slot 3 is the active package-name registry; slot 4 is a different registry.
@@ -127,8 +136,32 @@ static int valid_service(uint32_t service) {
             return 0;
     }
     return 1;
+#elif defined(RH_TARGET_1043) && RH_TARGET_1043
+    /* Physical .043 devices can move QA_SERVICE_SLOT to a Umem RAM copy of
+     * the 34-entry table while keeping slot 3 at QA_LOOKUP; we only call the
+     * pinned QA_LOOKUP directly. */
+    enum { entries = 34 };
+    uint32_t matches = 0, i;
+    if ((service & 3u) || !ram(service, entries * 4u)) return 0;
+    if (word(service + 12u) != QA_LOOKUP) return 0;
+    for (i = 0; i < entries; ++i) {
+        if (word(service + i * 4u) == word(QA_SERVICE + i * 4u)) ++matches;
+    }
+    return matches >= 30u;
 #else
-    return 0;
+    /* Band 11 runtime moves QA_SERVICE_SLOT to a RAM-constructed dispatch
+     * object whose slots duplicate the flash table (139/155/177/179/230);
+     * the constructor keeps slot 3 at QA_LOOKUP. We only call the pinned
+     * QA_LOOKUP directly and tolerate a bounded number of entries that the
+     * runtime legitimately rebinds (e.g. its own classifier or object head). */
+    enum { entries = 34 };
+    uint32_t matches = 0, i;
+    if ((service & 3u) || !ram(service, entries * 4u)) return 0;
+    if (word(service + 12u) != QA_LOOKUP) return 0;
+    for (i = 0; i < entries; ++i) {
+        if (word(service + i * 4u) == word(QA_SERVICE + i * 4u)) ++matches;
+    }
+    return matches >= 30u;
 #endif
 }
 #ifndef QA_FLASH_START
@@ -179,18 +212,31 @@ static int registry_valid(uint32_t map, const char *package, char scratch[RH_PAT
     }
     return 1;
 }
-/* Absolute, canonical byte pathname. Reject empty/dot/traversal segments and
- * protocol/descriptor sources. The native record, not its package spelling,
- * determines the icon pathname beneath the target app root. */
-static int safe_path(const char *s) {
-    uint32_t i = 1, start = 1;
+/* Absolute byte pathname, collapsing redundant non-trailing "." segments
+ * preserved verbatim by firmware (e.g. manifest "/common/./icon.png").
+ * Reject empty/trailing-dot/traversal segments and protocol/descriptor sources.
+ * The native record, not its package spelling, determines the icon pathname
+ * beneath the target app root. */
+static int normalize_path(const char *s, char out[RH_PATH], uint32_t *out_len) {
+    uint32_t i = 1, start = 1, w = 0;
     if (s[0] != '/') return 0;
     for (;;) {
         if (s[i] == '/' || !s[i]) {
             uint32_t n = i - start;
-            if (!n || (n == 1 && s[start] == '.') ||
-                (n == 2 && s[start] == '.' && s[start + 1] == '.')) return 0;
-            if (!s[i]) return 1;
+            if (!n || (n == 2 && s[start] == '.' && s[start + 1] == '.')) return 0;
+            if (n == 1 && s[start] == '.') {
+                if (!s[i]) return 0;
+            } else {
+                uint32_t k;
+                if (w + 1u + n >= RH_PATH) return 0;
+                out[w++] = '/';
+                for (k = 0; k < n; ++k) out[w++] = s[start + k];
+            }
+            if (!s[i]) {
+                out[w] = 0;
+                *out_len = w;
+                return 1;
+            }
             start = i + 1;
         } else {
             unsigned char c = (unsigned char)s[i];
@@ -220,52 +266,104 @@ static int valid_icon_path(const char *path, uint32_t length) {
     return 0;
 }
 
+static char qa_diag_raw[RH_PATH];
+static unsigned char qa_diag_stage;
+static uint32_t qa_diag_words[4];
+static void qa_diag_copy(const char *raw) {
+    uint32_t i = 0;
+    if (raw) {
+        while (i + 1u < RH_PATH && raw[i]) {
+            qa_diag_raw[i] = raw[i];
+            ++i;
+        }
+    }
+    qa_diag_raw[i] = 0;
+}
+static int qa_diag_fail(unsigned char stage, int rc) {
+    qa_diag_stage = stage;
+    return rc;
+}
+int rh_platform_quickapp_icon_diag(char raw[RH_PATH]) {
+    uint32_t i = 0;
+    if (raw) {
+        while (i + 1u < RH_PATH && qa_diag_raw[i]) {
+            raw[i] = qa_diag_raw[i];
+            ++i;
+        }
+        raw[i] = 0;
+    }
+    return (int)qa_diag_stage;
+}
+void rh_platform_quickapp_icon_diag_words(uint32_t words[4]) {
+    uint32_t i;
+    if (words) {
+        for (i = 0; i < 4u; ++i) words[i] = qa_diag_words[i];
+    }
+}
+
 int rh_platform_quickapp_icon_path(const char *package, char out[RH_PATH]) {
     char identity[RH_PATH], path[RH_PATH];
-    uint32_t service, map, app, pkg, icon, i, n;
+    uint32_t service, map, app, pkg, icon, i, n, canonical_length;
     int length, registry;
     /* Resolver contract: 1 = resolved path, 0 = not registered (skip),
      * -1 = permanent argument/identity/path-policy failure, -2 = registered
      * path rejected by policy, -3 = registry busy/inconsistent and -4 = record
      * busy/replaced (both transient; config.c reports them as -2106 so a
      * receipt can ask for an immediate retry instead of blaming the config). */
-    if (!out) return -1;
+    qa_diag_stage = 0;
+    qa_diag_raw[0] = 0;
+    qa_diag_words[0] = 0; qa_diag_words[1] = 0;
+    qa_diag_words[2] = 0; qa_diag_words[3] = 0;
+    if (!out) return qa_diag_fail(1u, -1);
     out[0] = 0;
-    if (!package) return -1;
+    if (!package) return qa_diag_fail(1u, -1);
     /* Opaque registry key, including empty: constrain only byte length and
      * C-string/TSV transport controls, never interpret it as a pathname. */
     for (n = 0; n < RH_PATH && package[n]; ++n) {
         unsigned char c = (unsigned char)package[n];
-        if (c < 32u || c == 127u) return -1;
+        if (c < 32u || c == 127u) return qa_diag_fail(1u, -1);
     }
-    if (n == RH_PATH) return -1;
+    if (n == RH_PATH) return qa_diag_fail(1u, -1);
     service = word(QA_SERVICE_SLOT);
+    qa_diag_words[0] = service;
+    qa_diag_words[3] = word(QA_REGISTRY_SLOT);
     if (!service) return 0;
-    if (!valid_service(service)) return -1;
+    qa_diag_words[1] = word(QA_SERVICE + 12u);
+    if (!(service & 3u) &&
+        (ram(service, 16u) ||
+         region(service, 16u, QA_FLASH_START, QA_FLASH_END) ||
+         region(service, 16u, QA_FLASH_START + 0x20000000u, QA_FLASH_END + 0x20000000u)))
+        qa_diag_words[2] = word(service + 12u);
+    if (!valid_service(service)) return qa_diag_fail(2u, -1);
     map = word(QA_REGISTRY_SLOT);
+    qa_diag_words[3] = map;
     if (!map) return 0;
     registry = registry_valid(map, package, identity);
-    if (registry <= 0) return registry;
+    if (registry < 0) return qa_diag_fail(3u, registry);
+    if (!registry) return 0;
     app = lookup(QA_LOOKUP, package);
     if (!app) return 0;
-    if ((app & 3u) || !ram(app, QA_ICON_OFFSET + 4u)) return -4;
+    if ((app & 3u) || !ram(app, QA_ICON_OFFSET + 4u)) return qa_diag_fail(4u, -4);
     pkg = word(app + QA_PACKAGE_OFFSET);
     icon = word(app + QA_ICON_OFFSET);
-    if (string(pkg, identity) < 0 || !equal(identity, package)) return -4;
+    if (string(pkg, identity) < 0 || !equal(identity, package)) return qa_diag_fail(9u, -4);
     if (!icon) return 0;
     length = string(icon, path);
-    if (length < 0) return -4;
+    if (length < 0) return qa_diag_fail(5u, -4);
     if (!length) return 0;
-    if (path[0] != '/') return -2;
-    if (!safe_path(path)) return -1;
+    qa_diag_copy(path);
+    if (path[0] != '/') return qa_diag_fail(6u, -2);
+    /* Reuse dead identity scratch to avoid extra stack on Cortex-M33. */
+    if (!normalize_path(path, identity, &canonical_length)) return qa_diag_fail(7u, -1);
     /* Trust the exact app record's registered path, not a package directory.
      * Retain a minimum five-byte relative pathname and lowercase BIN suffix. */
-    if (!valid_icon_path(path, (uint32_t)length)) return -2;
+    if (!valid_icon_path(identity, canonical_length)) return qa_diag_fail(8u, -2);
     /* Recheck the borrowed owner fields before publishing the independent copy.
      * This detects replacement, not arbitrary races; owner task is mandatory. */
     if (word(QA_SERVICE_SLOT) != service || word(QA_REGISTRY_SLOT) != map ||
-        word(app + QA_PACKAGE_OFFSET) != pkg || word(app + QA_ICON_OFFSET) != icon) return -4;
-    for (i = 0; i <= (uint32_t)length; ++i) out[i] = path[i];
+        word(app + QA_PACKAGE_OFFSET) != pkg || word(app + QA_ICON_OFFSET) != icon)
+        return qa_diag_fail(4u, -4);
+    for (i = 0; i <= canonical_length; ++i) out[i] = identity[i];
     return 1;
 }
 #endif /* RH_HAS_QUICKAPP_ICONS */

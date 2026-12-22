@@ -4,7 +4,7 @@
 > 运行于 Canopus 模块框架之上，免修改系统只读分区即可实现对手环 UI 图片、图标及主题资源的无感重定向与实时热重载。
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-0.3.10-green.svg)](Canopus.toml)
+[![Version](https://img.shields.io/badge/Version-0.3.11-green.svg)](Canopus.toml)
 
 当前 Manager 已迁入 `corona` 模块，使用 Canopus ABI 2 原生页面与桌面入口；首批目标为
 Band 11 `4.100.155`、Band 10 Pro `3.101.043` 和 REDMI Watch 6 `3.100.043`。首页状态卡保留原视觉，其他控件使用系统组件。

@@ -41,7 +41,10 @@ int main(void) {
     assert(rh_resolve(&s,"/resource2/a",out)==0);
     assert(rh_resolve(&s,"/resource/../x",out)<0);
     assert(rh_resolve(&s,"/resource//x",out)<0);
-    assert(rh_resolve(&s,"/resource/./x",out)<0);
+    assert(rh_resolve(&s,"/resource/./x",out)==1);
+    assert(!strcmp(out,RH_THEME_ROOT "base/x"));
+    assert(rh_resolve(&s,"/resource/.",out)<0);
+    assert(rh_resolve(&s,"/resource/./",out)<0);
     {
         struct rh_state system_state;
         struct rh_rule system_rules[2], system_backing[2];

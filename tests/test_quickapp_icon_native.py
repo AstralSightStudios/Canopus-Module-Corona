@@ -342,7 +342,10 @@ uint32_t rh_qa_lookup(uint32_t a,const char *p) { return finder(a,p); }
                  ((b'/data/quickapp/app/' if version == '1043' else b'/data/app/')
                   + PACKAGE + b'/icon.bin', -2),
                  (b'/resource/icon.bin', -2), (prefix + b'../icon.bin', -1),
-                 (prefix + b'./icon.bin', -1), (prefix + b'a//icon.bin', -1),
+                 (prefix + b'./icon.bin', 1), (prefix + b'common/./icon.bin', 1),
+                 (prefix + b'././icon.bin', 1), (prefix + b'.', -1),
+                 (prefix + b'./', -1), (prefix + b'./../icon.bin', -1),
+                 (prefix + b'./icon.png', -2), (prefix + b'a//icon.bin', -1),
                  (prefix + b'icon.bin?x', -2), (prefix + b'icon\\.bin', -1),
                  (prefix + b'icon\n.bin', -1), (prefix + b'icon\x7f.bin', -1),
                  (prefix + b'icon:.bin', -1), (prefix + b'%2e%2e/icon.bin', 1),
@@ -356,6 +359,9 @@ uint32_t rh_qa_lookup(uint32_t a,const char *p) { return finder(a,p); }
                 with self.subTest(version=version, path=path):
                     self.machine(version, path=path)
                     self.assertEqual(self.call(), expected)
+                    if expected == 1:
+                        expected_out = b'/'.join(s for s in path.split(b'/') if s != b'.')
+                        self.assertEqual(self.out.value, expected_out)
 
     def test_opaque_keys_use_exact_record_not_package_directory(self):
         packages = [b'', b'.', b'..', b'../bad', b'white space',
@@ -394,6 +400,53 @@ uint32_t rh_qa_lookup(uint32_t a,const char *p) { return finder(a,p); }
                     self.assertEqual(self.call(pkg), expected)
                     if expected == 1:
                         self.assertEqual(self.out.value, path)
+
+    def test_1043_ram_service_table_copy(self):
+        self.machine('1043')
+        table = self.target['service']
+        copy = 0x3c483e80
+        for i in range(34):
+            value = self.target['lookup'] if i == 3 else (0x0ca69901 + i * 4)
+            self.word(table + i * 4, value)
+            self.word(copy + i * 4, value)
+        self.word(copy + 13 * 4, 0x3c500001)
+        self.word(self.target['service_slot'], copy)
+        self.assertEqual(self.call(), 1)
+        # Wrong slot 3 or unaligned/bogus/heavily mutated copy is rejected.
+        self.word(copy + 3 * 4, 0xdead0001)
+        self.assertEqual(self.call(), -1)
+        self.assertEqual(self.calls, [])
+        self.word(copy + 3 * 4, self.target['lookup'])
+        for i in (0, 1, 2, 4, 5):
+            self.word(copy + i * 4, 0xdead0001)
+        self.assertEqual(self.call(), -1)
+        self.assertEqual(self.calls, [])
+        self.word(self.target['service_slot'], copy + 1)
+        self.assertEqual(self.call(), -1)
+
+    def test_band11_ram_service_table_copy(self):
+        for version in ('139', '155', '230', '179'):
+            with self.subTest(version=version):
+                self.machine(version)
+                table = self.target['service']
+                copy = 0x20085000
+                for i in range(34):
+                    value = self.target['lookup'] if i == 3 else (0x0c690001 + i * 4)
+                    self.word(table + i * 4, value)
+                    self.word(copy + i * 4, value)
+                self.word(copy + 13 * 4, 0x0c690001)  # runtime-rebound slot
+                self.word(self.target['service_slot'], copy)
+                self.assertEqual(self.call(), 1)
+                # Wrong slot 3, unaligned or too many mutated slots rejected.
+                self.word(copy + 3 * 4, 0xdead0001)
+                self.assertEqual(self.call(), -1)
+                self.assertEqual(self.calls, [])
+                self.word(copy + 3 * 4, self.target['lookup'])
+                for i in range(8):
+                    if i != 3:
+                        self.word(copy + i * 4, 0xdead0002)
+                self.assertEqual(self.call(), -1)
+                self.assertEqual(self.calls, [])
 
     def test_bad_package_and_null_output_do_not_call_native(self):
         for version in TARGETS:

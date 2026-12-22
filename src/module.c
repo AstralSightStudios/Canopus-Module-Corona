@@ -16,7 +16,7 @@
 #endif
 
 #define RH_MODULE_ID "corona"
-#define RH_VERSION "0.3.10"
+#define RH_VERSION "0.3.11"
 /* Resolve app-scoped control paths using the selected firmware target. */
 #define RH_CONTROL_CONFIG RH_CONFIG_PATH
 #define RH_RELOAD_PREFIX "resource-hook-reload-v1\t"
@@ -1020,21 +1020,125 @@ static int str_equal(const char *a, const char *b) {
     while (*a && *a == *b) { ++a; ++b; }
     return *a == *b;
 }
+#define RH_QUICKAPP_LOG_PATH "/data/offlinelog/resource-hook-quickapp.log"
+#define RH_QUICKAPP_LOG_BYTES 1536u
+static char quickapp_log[RH_QUICKAPP_LOG_BYTES];
+static uint32_t quickapp_log_hash, quickapp_log_length;
+static int quickapp_log_valid;
+static char quickapp_request[RH_PATH], quickapp_query[RH_PATH];
+static char quickapp_resolved[RH_PATH], quickapp_registered[RH_PATH];
+static int quickapp_resolve_rc, quickapp_resolve_stage;
+static uint32_t quickapp_diag_words[4];
+struct quickapp_log_writer { char *out; uint32_t used, cap; };
+static void quickapp_log_text(struct quickapp_log_writer *w, const char *text) {
+    while (*text && w->used + 1u < w->cap) w->out[w->used++] = *text++;
+}
+static void quickapp_log_value(struct quickapp_log_writer *w, const char *text) {
+    uint32_t i = 0;
+    if (text) for (; i < RH_PATH && text[i] && w->used + 1u < w->cap; ++i) {
+        unsigned char c = (unsigned char)text[i];
+        w->out[w->used++] = (char)(c >= 32u && c < 127u ? c : '?');
+    }
+}
+static void quickapp_log_number(struct quickapp_log_writer *w, int32_t value) {
+    char digits[12];
+    uint32_t n = 0;
+    uint32_t v = value < 0 ? 0u - (uint32_t)value : (uint32_t)value;
+    if (value < 0) quickapp_log_text(w, "-");
+    do { digits[n++] = (char)('0' + v % 10u); v /= 10u; } while (v);
+    while (n && w->used + 1u < w->cap) w->out[w->used++] = digits[--n];
+}
+static void quickapp_log_hex(struct quickapp_log_writer *w, uint32_t value) {
+    static const char hex[] = "0123456789abcdef";
+    int shift;
+    quickapp_log_text(w, "0x");
+    for (shift = 28; shift >= 0; shift -= 4) {
+        if (w->used + 1u < w->cap) w->out[w->used++] = hex[(value >> shift) & 15u];
+    }
+}
+static uint32_t quickapp_log_fnv(const char *text, uint32_t size) {
+    uint32_t i, hash = 2166136261u;
+    for (i = 0; i < size; ++i) hash = (hash ^ (unsigned char)text[i]) * 16777619u;
+    return hash;
+}
+/* Best-effort bounded failure diagnostics for every quickapp materialization
+ * error (including -2104). Rewritten only when the failure signature changes
+ * and never allowed to alter the accepted/error result. UI owner task only. */
+static void quickapp_log_failure(int32_t error, int rc) {
+    struct quickapp_log_writer w;
+    uint32_t hash, done = 0;
+    int fd, written;
+    w.out = quickapp_log; w.used = 0; w.cap = sizeof(quickapp_log);
+    quickapp_log_text(&w, "RHQA1 target=" RH_TARGET_ID " version=" RH_VERSION
+                         "\nconfig=" RH_CONTROL_CONFIG "\nerror=");
+    quickapp_log_number(&w, error);
+    quickapp_log_text(&w, " rc="); quickapp_log_number(&w, rc);
+    quickapp_log_text(&w, "\nrequest="); quickapp_log_value(&w, quickapp_request);
+    quickapp_log_text(&w, "\nquery="); quickapp_log_value(&w, quickapp_query);
+    quickapp_log_text(&w, "\nresolve_rc="); quickapp_log_number(&w, quickapp_resolve_rc);
+    quickapp_log_text(&w, " stage="); quickapp_log_number(&w, quickapp_resolve_stage);
+    quickapp_log_text(&w, "\nservice="); quickapp_log_hex(&w, quickapp_diag_words[0]);
+    quickapp_log_text(&w, " table3="); quickapp_log_hex(&w, quickapp_diag_words[1]);
+    quickapp_log_text(&w, " svc3="); quickapp_log_hex(&w, quickapp_diag_words[2]);
+    quickapp_log_text(&w, " map="); quickapp_log_hex(&w, quickapp_diag_words[3]);
+    quickapp_log_text(&w, "\nresolved="); quickapp_log_value(&w, quickapp_resolved);
+    quickapp_log_text(&w, "\nregistered="); quickapp_log_value(&w, quickapp_registered);
+    quickapp_log_text(&w, "\n");
+    hash = quickapp_log_fnv(quickapp_log, w.used);
+    if (quickapp_log_valid && hash == quickapp_log_hash && w.used == quickapp_log_length) return;
+    quickapp_log_valid = 1;
+    quickapp_log_hash = hash;
+    quickapp_log_length = w.used;
+    fd = rh_platform_open(RH_QUICKAPP_LOG_PATH, RH_FILE_REPLACE);
+    if (fd < 0) return;
+    while (done < w.used) {
+        written = rh_platform_write(fd, quickapp_log + done, w.used - done);
+        if (written <= 0 || (uint32_t)written > w.used - done) break;
+        done += (uint32_t)written;
+    }
+    rh_platform_close(fd);
+}
+static int platform_quickapp_path(const char *request, const char *package,
+                                  char path[RH_PATH]) {
+    uint32_t i = 0;
+    int rc;
+    while (i + 1u < RH_PATH && request && request[i]) {
+        quickapp_request[i] = request[i]; ++i;
+    }
+    quickapp_request[i] = 0;
+    i = 0;
+    while (i + 1u < RH_PATH && package && package[i]) {
+        quickapp_query[i] = package[i]; ++i;
+    }
+    quickapp_query[i] = 0;
+    rc = rh_platform_quickapp_icon_path(package, path);
+    quickapp_resolve_rc = rc;
+    if (rc == 1) {
+        i = 0;
+        while (i + 1u < RH_PATH && path[i]) {
+            quickapp_resolved[i] = path[i]; ++i;
+        }
+        quickapp_resolved[i] = 0;
+    } else quickapp_resolved[0] = 0;
+    quickapp_resolve_stage = rh_platform_quickapp_icon_diag(quickapp_registered);
+    rh_platform_quickapp_icon_diag_words(quickapp_diag_words);
+    return rc;
+}
 static int resolve_app_icon(const char *package, char path[RH_PATH]) {
     int rc;
     if (package && str_equal(package, "ng.lst.corona")) {
 #if RH_NATIVE_MANAGER
-        rc = rh_platform_quickapp_icon_path("com.canopus.module.corona", path);
+        rc = platform_quickapp_path(package, "com.canopus.module.corona", path);
         if (rc != 0) return rc;
-        return rh_platform_quickapp_icon_path(package, path);
+        return platform_quickapp_path(package, package, path);
 #else
-        rc = rh_platform_quickapp_icon_path(package, path);
+        rc = platform_quickapp_path(package, package, path);
         if (rc == 0)
-            rc = rh_platform_quickapp_icon_path("com.canopus.module.corona", path);
+            rc = platform_quickapp_path(package, "com.canopus.module.corona", path);
         return rc;
 #endif
     }
-    return rh_platform_quickapp_icon_path(package, path);
+    return platform_quickapp_path(package, package, path);
 }
 static int resolve_quickapp(void *cookie, const char *package, char path[RH_PATH]) {
     (void)cookie;
@@ -1110,6 +1214,7 @@ static int poll_control_file(const char *signal, uint32_t signal_size,
     if (rc) {
         int error = rc == -7 ? -2101 : (rc == -9 ? -2105 :
                     (rc == -10 ? -2106 : (rc == -8 ? -2104 : -2103)));
+        quickapp_log_failure(error, rc);
         outcome = error;
         if (revision) {
             config_error = error;
@@ -1142,6 +1247,7 @@ static int poll_control_file(const char *signal, uint32_t signal_size,
         }
     }
     quickapp_error = 0;
+    quickapp_log_valid = 0;
     identical = rh_snapshot_equal(captured, candidate);
     if (identical && !revision) {
         /* Recover an error receipt or reclaim the slot after a status query.

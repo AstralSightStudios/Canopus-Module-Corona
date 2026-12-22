@@ -97,6 +97,13 @@ static void exact_size_and_oom(void) {
     assert(rh_resolve_view(&view, "/resource/a.bin", mapped) == 0);
     assert(rh_resolve_view(&view, "/resource/b.bin", mapped) == 1);
     assert(!strcmp(mapped, RH_THEME_ROOT "base/b.bin"));
+    assert(rh_resolve_view(&view, "/resource/./b.bin", mapped) == 1);
+    assert(!strcmp(mapped, RH_THEME_ROOT "base/b.bin"));
+    assert(rh_resolve_view(&view, "/resource/././a.bin", mapped) == 0);
+    assert(rh_resolve_view(&view, "/resource/.", mapped) == -1);
+    assert(rh_resolve_view(&view, "/resource/./", mapped) == -1);
+    assert(rh_resolve_view(&view, "/resource/../b.bin", mapped) == -1);
+    assert(rh_resolve_view(&view, "/resource//b.bin", mapped) == -1);
     assert(accounting.calls == calls);
     assert(rh_snapshot_equal(s, s) && !rh_snapshot_equal(s, NULL));
 

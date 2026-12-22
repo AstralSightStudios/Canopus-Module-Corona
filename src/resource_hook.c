@@ -180,11 +180,56 @@ static int resolve_indexed(const struct rh_snapshot *snapshot, const char *path,
     return 1;
 }
 
+/* Collapse redundant non-trailing "." segments during runtime lookup so
+ * firmware icon paths like "/data/app/<pkg>/common/./icon.bin" still match
+ * their canonicalized rule. Configured rules remain strict via valid(). */
+static int normalize_lookup_path(const char *s, uint32_t n,
+                                 char out[RH_PATH], uint32_t *out_len) {
+    uint32_t i, start = 1, w = 0, has_dot = 0;
+    if (!n || n >= RH_PATH || s[0] != '/') return 0;
+    for (i = 1; i <= n; i++) {
+        if (i < n && ((unsigned char)s[i] < 32 || (unsigned char)s[i] == 127 ||
+                      s[i] == '\\' || s[i] == ':')) return 0;
+        if (i == n || s[i] == '/') {
+            uint32_t size = i - start;
+            if ((!size && i < n) || (size == 2 && s[start] == '.' && s[start + 1] == '.'))
+                return 0;
+            if (size == 1 && s[start] == '.') {
+                if (i == n || i + 1u == n) return 0;
+                has_dot = 1;
+            }
+            start = i + 1;
+        }
+    }
+    if (!has_dot) {
+        *out_len = n;
+        return 1;
+    }
+    start = 1;
+    for (i = 1; i <= n; i++) {
+        if (i == n || s[i] == '/') {
+            uint32_t size = i - start;
+            if (!(size == 1 && s[start] == '.')) {
+                uint32_t k;
+                out[w++] = '/';
+                for (k = 0; k < size; k++) out[w++] = s[start + k];
+            }
+            start = i + 1;
+        }
+    }
+    out[w] = 0;
+    *out_len = w;
+    return 1;
+}
+
 /* Public paths are absolute. This function does no I/O, allocation or recursion. */
 int rh_resolve_view(const struct rh_mapping_view *view, const char *path,
                     char out[RH_PATH]) {
-    uint32_t i, selected = RH_RULES, best = 0, n = length(path), dst, j;
-    if (!view || !out || !valid_length(path, n) || view->count > RH_RULES) return -1;
+    char canonical[RH_PATH];
+    uint32_t i, selected = RH_RULES, best = 0, n = length(path), cn = 0, dst, j;
+    if (!view || !out || !normalize_lookup_path(path, n, canonical, &cn) ||
+        view->count > RH_RULES) return -1;
+    if (cn != n) { path = canonical; n = cn; }
 #if defined(RH_TARGET_N67) && RH_TARGET_N67
     if (!rh_n67_image_key(path, n) || path[n-1u]=='/') return 0;
 #endif
