@@ -9,6 +9,8 @@ for variant in v9 v8; do
     option= define= suffix=
     if [ "$variant" = v8 ]; then
         option=--lvgl-v8 define=-DRH_TARGET_N67=1 suffix=-v8
+    else
+        option=--rw6
     fi
     python3 "$ROOT/scripts/generate-manager-assets.py" $option
     python3 "$ROOT/scripts/generate-manager-assets.py" $option --check
@@ -35,6 +37,10 @@ for v8 in (False, True):
         # The N67 launcher decodes CF5, width and height from one LE word.
         assert set(files) == {'logo.bin'}
         assert files['logo.bin'][:4] == struct.pack('<I', 5 | (96 << 10) | (96 << 21))
+    else:
+        p65 = (res_dir / 'logo-rw6.bin').read_bytes()
+        assert len(p65) == 12 + 117 * 117 * 4
+        assert p65[:12] == struct.pack('<BBHHHHH', 0x19, 0x10, 0, 117, 117, 117 * 4, 0)
 
     for name, source in generator['V8_ASSETS' if v8 else 'ASSETS']:
         width, height, rgba = generator['read_png'](root / 'assets/manager' / source)

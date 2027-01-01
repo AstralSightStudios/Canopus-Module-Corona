@@ -32,11 +32,22 @@ def selected_manifest(root, targets):
             raise ValueError(f'{target} is missing from the module manifest')
     target_table = '[targets]\ninclude = ' + json.dumps(targets) + '\n'
     if isolated:
+        # A multi-target manifest may carry target-only resources. They must
+        # not survive into an isolated N67 package (which ships only its v8 icon).
+        source = re.sub(r'(?ms)^\[resources\.targets\]\n.*?(?=^\[|\Z)', '', source)
         source = re.sub(r'(?ms)^\[resources\]\n.*?(?=^\[|\Z)',
                         '[resources]\nfiles = ' + json.dumps([N67_LOGO]) + '\n', source)
     elif 'exclude' in original['targets']:
         target_table += 'exclude = ' + json.dumps(original['targets']['exclude']) + '\n'
     source = re.sub(r'(?ms)^\[targets\]\n.*?(?=^\[|\Z)', target_table, source)
+    if not isolated:
+        target_resources = original.get('resources', {}).get('targets', {})
+        if target_resources:
+            source = re.sub(r'(?ms)^\[resources\.targets\]\n.*?(?=^\[|\Z)', '', source)
+            kept = [(target, target_resources[target]) for target in targets if target in target_resources]
+            if kept:
+                source = source.rstrip() + '\n\n[resources.targets]\n' + ''.join(
+                    f'{json.dumps(target)} = {json.dumps(files)}\n' for target, files in kept)
     selected = tomllib.loads(source)
     if selected['targets']['include'] != list(targets):
         raise ValueError('Cannot isolate requested targets')

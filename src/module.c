@@ -16,7 +16,11 @@
 #endif
 
 #define RH_MODULE_ID "corona"
+#if defined(RH_TARGET_P65) && RH_TARGET_P65
+#define RH_VERSION "0.3.17"
+#else
 #define RH_VERSION "0.3.11"
+#endif
 /* Resolve app-scoped control paths using the selected firmware target. */
 #define RH_CONTROL_CONFIG RH_CONFIG_PATH
 #define RH_RELOAD_PREFIX "resource-hook-reload-v1\t"
@@ -1571,9 +1575,24 @@ static void watch_step(const struct canopus_context_v1 *ctx,
     rh_platform_unlock(irq);
     notify_manager_status();
 }
+#if defined(RH_TARGET_P65) && RH_TARGET_P65 && defined(__arm__)
+/* Reuse the UI-owner timer. Only sample surface identities between the normal
+ * one-second polls; don't run config I/O or snapshot capture at 20 Hz. */
+extern void rh_p65_surface_tick(void);
+static void p65_watch_tick(const struct canopus_context_v1 *ctx,int32_t timer,void *cookie) {
+    static unsigned ticks;
+    if(timer!=watch_timer) return;
+    if(++ticks>=20u) {ticks=0;watch_step(ctx,timer,cookie);return;}
+    if(!control_busy && !result_busy && !refreshing && S.installed) rh_p65_surface_tick();
+}
+#endif
 static int schedule_watch_timer(void) {
     if (watch_timer >= 0) return 0;
+#if defined(RH_TARGET_P65) && RH_TARGET_P65 && defined(__arm__)
+    watch_timer = create_timer(50u, p65_watch_tick);
+#else
     watch_timer = create_timer(RH_RELOAD_POLL_MS, watch_step);
+#endif
     return watch_timer < 0 ? -2012 : 0;
 }
 static int32_t prepare(const struct canopus_context_v1 *c) {

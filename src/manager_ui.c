@@ -245,6 +245,11 @@ static int image_asset(struct canopus_ui_tree_v1 *t,uint32_t key,enum rh_manager
 }
 static int image_button(struct canopus_ui_tree_v1 *t,enum rh_manager_asset asset,uint32_t event,
                         int width,int height,int y,int enabled) {
+    if(U.width==432) {
+        /* Preserve the 324:80 artwork aspect ratio inside the 440px viewport. */
+        width=(int)U.row_width; height=(width*80+162)/324;
+        y=(int)U.content_height-height-10;
+    }
     TRY(component(t,KEY_ACTION,CANOPUS_UI_NODE_LIST,"","",event,
                   CANOPUS_UI_NODE_FLAG_VISIBLE|(enabled?CANOPUS_UI_NODE_FLAG_ENABLED:0)));
     TRY(box(t,KEY_ACTION,width,height,((int)U.width-width)/2,y,0,0,-1,1));
@@ -311,7 +316,9 @@ static int navigate(uint32_t route,int refresh) {
     copy(previous_error,sizeof(previous_error),U.error);
     cancel_gesture();U.route=route;
     (void)load_route(route,refresh);
-    if(U.ctx->ui->route) {
+    /* P65 .043 can accept a native push without ever resuming its destination.
+     * Keep the same host view and commit a new tree as on single-page hosts. */
+    if(U.width!=432 && U.ctx->ui->route) {
         /* Acceptance may synchronously revoke the source, or schedule the move
          * for the next heartbeat. Only on_resume may bind/render its successor. */
         U.ui=0;rc=U.ctx->ui->route(U.ctx,route);
@@ -333,7 +340,8 @@ static int navigate(uint32_t route,int refresh) {
 }
 static int build_home(struct canopus_ui_tree_v1 *t) {
     const char *title,*subtitle; char count[48]; uint32_t color,fg;
-    int state=U.status.state, cardw=U.wide?324:204;
+    int state=U.status.state, cardw=U.width==432?(int)U.row_width:U.wide?324:204;
+    int textw=U.wide?cardw-141:134;
     int pending_warn=!U.busy && U.notice==RH_NOTICE_NONE && state==RH_MGR_STATE_RUNNING && U.pending_reload;
     /* The decoration answers "which module state". A transient reload notice
        keeps its own state's illustration instead of claiming a new one, so a
@@ -390,10 +398,10 @@ static int build_home(struct canopus_ui_tree_v1 *t) {
     }
     TRY(section(t,20));TRY(box(t,20,cardw,100,((int)U.width-cardw)/2,U.wide?12:18,color,1,32,1));
     if(state!=RH_MGR_STATE_UNAVAILABLE) {
-        TRY(image_asset(t,24,asset,U.wide?138:92,U.wide?145:97,U.wide?186:133,U.wide?-7:1));
+        TRY(image_asset(t,24,asset,U.wide?138:92,U.wide?145:97,U.wide?cardw-138:133,U.wide?-7:1));
     }
-    TRY(label_box(t,21,title,U.wide?183:134,U.wide?42:40,14,U.wide?12:14,U.wide?32:30,0xffffff));
-    TRY(label_box(t,22,subtitle,U.wide?183:134,U.wide?34:32,14,54,subfont,fg));
+    TRY(label_box(t,21,title,textw,U.wide?42:40,14,U.wide?12:14,U.width==432?28:U.wide?32:30,0xffffff));
+    TRY(label_box(t,22,subtitle,textw,U.wide?34:32,14,54,U.width==432?24:subfont,fg));
     TRY(U.ctx->ui->end(t));
     TRY(row(t,40,TR(HOME_RESOURCES,"资源管理"),TR(HOME_RESOURCES_HINT,"排序与管理资源包"),EV_RESOURCES));TRY(box(t,40,(int)U.row_width,96,((int)U.width-(int)U.row_width)/2,U.wide?122:128,0,0,-1,0));
     TRY(row(t,41,TR(HOME_MIX,"混搭微调"),TR(HOME_MIX_HINT,"自由搭配资源样式"),EV_MIX));TRY(box(t,41,(int)U.row_width,96,((int)U.width-(int)U.row_width)/2,U.wide?226:232,0,0,-1,0));
@@ -657,7 +665,7 @@ static int detail_segments(struct canopus_ui_tree_v1 *t,uint32_t *height) {
     if(t) {U.window_from=window_from;U.window_to=window_to;}
     /* Trailing spacer mirrors the Vela detail page: at full scroll the last
        card stops 10px above the floating delete action. */
-    *height=y+(U.wide?100:90);return 0;
+    *height=y+(U.width==432?118:U.wide?100:90);return 0;
 }
 static uint32_t detail_chunk(const char *s) {
     uint32_t n=0,columns=0,lines=1;
@@ -1501,7 +1509,9 @@ static int on_open(const struct canopus_context_v1 *ctx,struct canopus_ui_contex
      else return CANOPUS_UI_ERR_UNSUPPORTED;}
     ctx->display->get_resolution(ctx,&U.width,&U.height);U.wide=U.width>=300;
     if(RH_N67_UI && (U.width!=336 || U.height!=480)) return CANOPUS_UI_ERR_UNSUPPORTED;
-    U.content_height=U.wide?U.height-56:444;U.row_width=U.wide?U.width:204;
+    /* Match the P65 host's 74px title and give every card 18px side margins. */
+    U.content_height=U.width==432?440:U.wide?U.height-56:444;
+    U.row_width=U.width==432?396:U.wide?U.width:204;
     if((U.wide && !((U.width==336 && U.height==480) || (U.width==432 && U.height==514))) ||
        (!U.wide && (U.width!=212 || U.height!=520))) return CANOPUS_UI_ERR_UNSUPPORTED;
     if(!semantic_ui()) {
@@ -1516,7 +1526,7 @@ static int on_open(const struct canopus_context_v1 *ctx,struct canopus_ui_contex
 static int on_resume(const struct canopus_context_v1 *ctx,struct canopus_ui_context_v1 *ui,uint32_t route,void *cookie) {
     (void)cookie;if(!U.opened || U.ctx!=ctx || route>=ROUTES) return CANOPUS_UI_ERR_STATE;
     U.ui=ui;U.bound_route=route;
-    if(U.route!=route) {U.route=route;(void)load_route(route,1);}
+    if(U.width!=432 && U.route!=route) {U.route=route;(void)load_route(route,1);}
     U.render_failed=0;
     rh_module_get_status_snapshot(&U.status);rh_manager_get_transfer_state(&U.transfer);
     return render();

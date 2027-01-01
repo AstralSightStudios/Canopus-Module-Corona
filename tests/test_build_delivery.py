@@ -50,7 +50,8 @@ class CanonicalDelivery(unittest.TestCase):
         self.png_input.parent.mkdir(parents=True)
         self.png_input.write_bytes(b'opaque PNG source fixture')
         manifest = tomllib.loads((self.root / 'Canopus.toml').read_text())
-        for relative in [*manifest['resources']['files'], N67_LOGO]:
+        target_resources = [relative for values in manifest['resources'].get('targets', {}).values() for relative in values]
+        for relative in [*manifest['resources']['files'], *target_resources, N67_LOGO]:
             resource = self.root / relative
             resource.parent.mkdir(parents=True, exist_ok=True)
             resource.write_bytes(b'LVGL fixture: ' + relative.encode())
@@ -98,6 +99,10 @@ class CanonicalDelivery(unittest.TestCase):
             for relative in manifest['resources']['files']:
                 self.assertEqual((manifest_path.parent / relative).read_bytes(),
                                  (self.root / relative).read_bytes())
+            for target in self.packaged_targets:
+                for relative in manifest['resources'].get('targets', {}).get(target, []):
+                    self.assertEqual((manifest_path.parent / relative).read_bytes(),
+                                     (self.root / relative).read_bytes())
             for target in self.packaged_targets:
                 artifact = manifest_path.parent / 'build' / target / 'corona.elf'
                 self.packaged_artifacts[target] = artifact.read_bytes()
@@ -236,6 +241,14 @@ class CanonicalDelivery(unittest.TestCase):
             'calendar': True, 'device_status': 'NOT_PROBED',
         })
 
+    def test_p65_target_resource_is_staged_without_leaking_to_other_targets(self):
+        self.invoke('--target', P65)
+        self.assertEqual(self.packaged_resources['targets'][P65],
+                         ['build/manager-resources/logo-rw6.bin'])
+        self.output = self.root / 'delivery-band155'
+        self.invoke('--target', BAND155)
+        self.assertNotIn(P65, self.packaged_resources.get('targets', {}))
+
     def test_band10_delivery_includes_widgets(self):
         self.invoke('--target', BAND1028)
         metadata = json.loads((self.output / 'validation.json').read_text())
@@ -291,7 +304,8 @@ class CanonicalDelivery(unittest.TestCase):
         self.assertEqual(isolated['build']['sources'], original['build']['sources'])
         self.assertEqual(isolated['resources'], {'files': [N67_LOGO]})
         normal = tomllib.loads(options['selected_manifest'](self.root, [BAND155]))
-        self.assertEqual(normal['resources'], original['resources'])
+        self.assertEqual(normal['resources']['files'], original['resources']['files'])
+        self.assertEqual(normal['resources'].get('targets', {}), {})
         self.assertNotIn('allowed_constants', normal['build'])
 
     def test_mixed_p65_bundle_keeps_legacy_support_per_target(self):

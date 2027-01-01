@@ -136,15 +136,22 @@ static void p65_blur_watch(unsigned demand) {
     p65_blur_state.busy=1;
     root=P65_BLUR_WATCHFACE();
     if(root!=p65_blur_state.root) {
+        /* The face may leave the active tree during a swipe. Its independent
+         * blurred copy is still valid; don't flash black while recapturing. */
+        if(demand && !root && p65_blur_state.published) {
+            (void)p65_blur_maintain();
+            goto done;
+        }
         p65_blur_drop();p65_blur_state.root=root;p65_blur_state.pending=demand!=0;
     }
     if((demand!=0)!=p65_blur_state.demand) {
         p65_blur_state.demand=demand!=0;
         if(!demand) p65_blur_drop();else p65_blur_state.pending=1;
     }
-    if(!p65_blur_maintain() || !demand || !p65_blur_state.pending ||
-       !p65_blur_ram(root,52u) || (P65_BLUR_READ8(root+51u)&16u) ||
-       !p65_blur_cache_ready() || !p65_blur_idle() || !p65_blur_fence()) goto done;
+    if(!p65_blur_maintain() || !demand || !p65_blur_state.pending) goto done;
+    if(!p65_blur_ram(root,52u) || (P65_BLUR_READ8(root+51u)&16u)) goto done;
+    if(!p65_blur_cache_ready()) goto done;
+    if(!p65_blur_idle() || !p65_blur_fence()) goto done;
     for(i=0;i<2u;++i) if(!p65_blur_state.output[i].descriptor) { slot=i;break; }
     if(slot==2u) goto done;
     epoch=p65_blur_state.epoch;
@@ -161,7 +168,7 @@ static void p65_blur_watch(unsigned demand) {
     if(!p65_blur_view(input,15u,P65_BLUR_SCREEN_WIDTH,P65_BLUR_SCREEN_HEIGHT,&input_view)) goto done;
     p65_blur_invalidate(input,&input_view);
     if(!p65_blur_downsample_bgr888(&input_view,p65_blur_plane,P65_BLUR_PIXELS) ||
-       !rh_blur_filter_rgb565(p65_blur_plane,p65_blur_work,P65_BLUR_WIDTH,P65_BLUR_HEIGHT,3u,3u,70u)) goto done;
+       !rh_blur_filter_rgb565(p65_blur_plane,p65_blur_work,P65_BLUR_WIDTH,P65_BLUR_HEIGHT,5u,3u,54u)) goto done;
     output=((uint32_t (*)(uint32_t,uint32_t,uint32_t,uint32_t))(uintptr_t)
         P65_BLUR_NATIVE(P65_BLUR_DRAWBUF_CREATE))(P65_BLUR_WIDTH,P65_BLUR_HEIGHT,18u,0);
     if(!output) goto done;

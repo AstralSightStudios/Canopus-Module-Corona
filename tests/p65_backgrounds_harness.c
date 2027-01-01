@@ -17,7 +17,7 @@ static uint32_t *memory(uint32_t address) {
 #define P65_BG_U32(address) (*memory(address))
 #define P65_BG_U8(address) (*(unsigned char *)memory(address))
 struct object {uint32_t id,parent,flags,events[32][3];unsigned event_count,live;};
-static struct object objects[20];static unsigned object_count,draws,opens,closes,retirements,native_calls,blur_polls,blur_reset_calls;
+static struct object objects[32];static unsigned object_count,draws,opens,closes,retirements,native_calls,blur_polls,blur_reset_calls;
 static uint32_t native_code,last_source,last_scale[2];static int fail_add,fail_info;
 static uintptr_t ids[64];static unsigned id_count;
 static uint32_t callback_id(uintptr_t callback) {
@@ -37,7 +37,21 @@ static void add_flag(uint32_t id,uint32_t flag){object(id)->flags|=flag;}
 static void clear_flag(uint32_t id,uint32_t flag){object(id)->flags&=~flag;}
 static void image_init(void *d){memset(d,0,92);((uint32_t *)d)[5]=92;}
 static int info(uintptr_t source,void *out){(void)source;if(fail_info)return 0;((uint32_t *)out)[1]=514u<<16|432u;return 1;}
-static void draw(uint32_t layer,const void *d,const int32_t *a){const uint32_t *p=d;assert(layer==0x5000);assert(a[0]==0&&a[1]==0&&a[2]==431&&a[3]==513);assert(P65_BG_U32(layer+24)==0&&P65_BG_U32(layer+28)==0&&P65_BG_U32(layer+32)==431&&P65_BG_U32(layer+36)==513);last_source=p[7];last_scale[0]=p[12];last_scale[1]=p[13];++draws;}
+static unsigned status_pixels, bubble_pixels, touch_draws;
+static void draw(uint32_t layer,const void *d,const int32_t *a){const uint32_t *p=d;assert(layer==0x5000);assert(a[0]==0&&a[1]==0&&a[2]==431&&a[3]==513);if(p[7]==0x8000u) {
+        unsigned x1=P65_BG_U32(layer+24),y1=P65_BG_U32(layer+28);
+        unsigned x2=P65_BG_U32(layer+32),y2=P65_BG_U32(layer+36);
+        if(x1==0 && x2==431) {++touch_draws;return;}
+        if(y1>=160) {
+            assert(x1>=168 && x2<264 && y2<260);
+            assert(x2<190 || x1>242 || y2<202 || y1>211);
+            bubble_pixels+=(x2-x1+1)*(y2-y1+1);return;
+        }
+        assert(x1>=156 && x2<204 && y1>=6 && y2<54 && x1<=x2 && y1<=y2);
+        assert(x2<169 || x1>190 || y2<17 || y1>42);
+        status_pixels+=(x2-x1+1)*(y2-y1+1);return;
+    }
+    assert(P65_BG_U32(layer+24)==0&&P65_BG_U32(layer+28)==0&&P65_BG_U32(layer+32)==431&&P65_BG_U32(layer+36)==513);last_source=p[7];last_scale[0]=p[12];last_scale[1]=p[13];++draws;}
 static void native_scroll(void *event) {
     uint32_t owner=*(uint32_t *)event,page=((uint32_t *)event)[3];
     uint32_t root=owner==0x3000?0x3200:0x4200,image=owner==0x3000?0x3300:0x4300;
@@ -47,9 +61,16 @@ static void native_scroll(void *event) {
     if(native_code==9){P65_BG_U32(slot)=image;object(root)->flags|=1;object(image)->flags&=~1u;}
     if(native_code==11){assert(object(root)->flags&1u);assert(!(object(image)->flags&1u));P65_BG_U32(slot)=0;object(root)->flags&=~1u;}
 }
+static uint32_t style_get(uint32_t obj,uint32_t part,uint32_t prop) {
+    assert(!part);
+    if(prop==29) return 255;
+    if(prop==12 && obj==0x6600) return 64;
+    return 0;
+}
 static uintptr_t native(uint32_t address) {
     switch(address){
     case RH_FW_OBJECT_TREE_WALK:return (uintptr_t)walk;
+    case RH_FW_OBJECT_STYLE_GET:return (uintptr_t)style_get;
     case RH_P65_BG_PARENT:return (uintptr_t)parent;
     case RH_P65_BG_EVENT_COUNT:return (uintptr_t)count;
     case RH_P65_BG_EVENT_GET:return (uintptr_t)get;
@@ -68,11 +89,12 @@ static uintptr_t native(uint32_t address) {
 #define P65_BG_NATIVE(address) native(address)
 int rh_platform_open(const char *path,int mode){assert(path&&path[0]&&mode==RH_FILE_READ);++opens;return 7;}
 void rh_platform_close(int fd){assert(fd==7);++closes;}
-int rh_platform_request_full_redraw(void){return 0;}
+static unsigned redraws;
+int rh_platform_request_full_redraw(void){++redraws;return 0;}
 static int cache_valid(uint32_t cache,uint32_t clz){(void)cache;(void)clz;return 1;}
 static int retire_cache(uint32_t cache,uint32_t offset,const struct rh_mapping_view *view,const char *path){(void)cache;(void)offset;assert(!view&&path&&path[0]);++retirements;return 0;}
 #include "../src/p65_backgrounds.inc"
-static void make_object(uint32_t id,uint32_t p){assert(object_count<20);objects[object_count++]=(struct object){.id=id,.parent=p,.live=1};P65_BG_U32(id+28)=P65_BG_U32(id+32)=0;P65_BG_U32(id+36)=431;P65_BG_U32(id+40)=513;}
+static void make_object(uint32_t id,uint32_t p){assert(object_count<32);objects[object_count++]=(struct object){.id=id,.parent=p,.live=1};P65_BG_U32(id+28)=P65_BG_U32(id+32)=0;P65_BG_U32(id+36)=431;P65_BG_U32(id+40)=513;}
 static void event(uint32_t obj,uint32_t user,unsigned code,uint32_t layer){uint32_t e[7]={obj,obj,code,user,layer,0,0};p65_bg_event(e);}
 int main(void){
     struct rh_backgrounds bg={0},system={0};
@@ -96,6 +118,81 @@ int main(void){
     fail_add=1;assert(!rh_platform_backgrounds_commit(&bg));for(unsigned i=0;i<4;++i)assert(!p65_bg_surfaces[i].root);fail_add=0;rh_platform_backgrounds_poll();assert(p65_bg_surfaces[0].root);
     uint32_t oldgen=p65_bg_surfaces[0].generation;event(0x1000,oldgen,35,0);object(0x1000)->live=0;assert(!p65_bg_surfaces[0].root);event(0x1000,oldgen,24,0x5000);assert(draws==4);
     assert(!rh_platform_backgrounds_commit(&system));strcpy(bg.launcher,":blur");bg.control_center[0]=bg.notifications[0]=bg.widgets[0]=0;assert(!rh_platform_backgrounds_stage(&bg));assert(!rh_platform_backgrounds_commit(&bg));assert(blur_polls&&blur_reset_calls);
+    assert(!retirements && last_source);
+    unsigned before=redraws;
+    object(0x1000)->live=1;
+    unsigned polls_before=blur_polls;
+    rh_p65_surface_tick();assert(redraws==before+1);
+    for(unsigned tick=0;tick<19;++tick) rh_p65_surface_tick();
+    assert(redraws==before+1 && blur_polls==polls_before);
+    rh_platform_backgrounds_poll();assert(redraws==before+1);
+    assert(!rh_platform_backgrounds_commit(&system));
+    /* A synchronous gesture capture must draw the current published blur. */
+    strcpy(bg.notifications,":blur");assert(!rh_platform_backgrounds_commit(&bg));
+    struct p65_bg_surface *notify=&p65_bg_surfaces[2];
+    assert(notify->owner==0x3000);notify->busy=1;
+    event(0x3200,notify->generation,24,0x5000);notify->busy=0;
+    assert(touch_draws==1);
+    /* The native image arrives one tick after the initial scroll event. */
+    P65_BG_U32(RH_P65_BG_NOTIFY_IMAGE)=0x3300;object(0x3200)->flags|=1;
+    object(0x3300)->flags&=~1u;rh_p65_surface_tick();
+    assert(notify->swapped && !p65_bg_hidden(0x3200) && p65_bg_hidden(0x3300));
+    uint32_t end_event[7]={0x3000,0x3000,11,0x3100,0,0,0};
+    p65_bg_scroll(notify,end_event);rh_p65_surface_tick();
+    assert(!notify->swapped && !P65_BG_U32(RH_P65_BG_NOTIFY_IMAGE));
+    assert(!rh_platform_backgrounds_commit(&system));
+    /* Unavailable scroll callbacks must not remove list backgrounds. */
+    object(0x3000)->event_count=object(0x4000)->event_count=0;
+    make_object(0x6000,0x3200);make_object(0x6100,0x6000);
+    make_object(0x6200,0x4200);make_object(0x6300,0x6200);
+    make_object(0x6400,0x2000);make_object(0x6500,0x6400);
+    make_object(0x6600,0x2000);make_object(0x6700,0x6600);
+    P65_BG_U32(0x6400+36)=47;P65_BG_U32(0x6400+40)=47;
+    strcpy(bg.notifications,":blur");strcpy(bg.widgets,":blur");strcpy(bg.control_center,":blur");
+    assert(!rh_platform_backgrounds_commit(&bg));
+    assert(object(0x6000)->event_count==1 && object(0x6200)->event_count==1);
+    assert(object(0x6400)->event_count==1 && !object(0x6600)->event_count);
+    assert(p65_bg_surfaces[2].root==0x3200 && p65_bg_surfaces[3].root==0x4200);
+    for(unsigned tick=0;tick<20;++tick) rh_p65_surface_tick();
+    assert(!p65_bg_surfaces[2].entry_ticks);
+    make_object(0x7000,0x3200);make_object(0x7100,0x7000);
+    event(0x3200,p65_bg_surfaces[2].generation,36,0);
+    assert(!object(0x7000)->event_count);
+    before=redraws;polls_before=blur_polls;rh_p65_surface_tick();
+    assert(object(0x7000)->event_count==1 && redraws==before+1);
+    for(unsigned tick=0;tick<40;++tick) rh_p65_surface_tick();
+    assert(!p65_bg_surfaces[2].entry_ticks && redraws==before+1 && blur_polls==polls_before);
+    make_object(0x7200,0x2000);
+    P65_BG_U32(0x7200)=RH_FW_IMAGE_OBJECT_CLASS;
+    P65_BG_U32(0x7200+28)=156;P65_BG_U32(0x7200+32)=6;
+    P65_BG_U32(0x7200+36)=203;P65_BG_U32(0x7200+40)=53;
+    P65_BG_U32(0x7200+52)=0x9000;P65_BG_U8(0x7200+RH_FW_IMAGE_SOURCE_TYPE_OFFSET)=1;
+    const char name[]="S:/resource/app/control_center/phone_conn.bin";
+    for(unsigned j=0;j<sizeof(name);++j) P65_BG_U8(0x9000+j)=name[j];
+    event(0x2000,p65_bg_surfaces[1].generation,36,0);rh_p65_surface_tick();
+    assert(object(0x7200)->event_count==1);
+    event(0x7200,p65_bg_surfaces[1].generation,24,0x5000);assert(!status_pixels);
+    event(0x7200,p65_bg_surfaces[1].generation,27,0x5000);
+    assert(status_pixels==1656 && P65_BG_U32(0x5000+32)==700 && P65_BG_U32(0x5000+36)==800);
+    P65_BG_U8(0x9000)='X';event(0x7200,p65_bg_surfaces[1].generation,27,0x5000);
+    assert(status_pixels==1656);
+    const char disconnected[]="resource/app/control_center/phone_disconn.bin";
+    for(unsigned j=0;j<sizeof(disconnected);++j) P65_BG_U8(0x9000+j)=disconnected[j];
+    event(0x7200,p65_bg_surfaces[1].generation,27,0x5000);
+    assert(status_pixels==1656+1619);
+    P65_BG_U8(0x7200+RH_FW_IMAGE_SOURCE_TYPE_OFFSET)=0;
+    assert(p65_status_image(&p65_bg_surfaces[1],0x7200)==P65_PHONE_SLOT);
+    make_object(0x7300,0x3200);
+    P65_BG_U32(0x7300+28)=168;P65_BG_U32(0x7300+32)=160;
+    P65_BG_U32(0x7300+36)=263;P65_BG_U32(0x7300+40)=259;
+    event(0x3200,notify->generation,36,0);rh_p65_surface_tick();
+    assert(object(0x7300)->event_count==1);
+    event(0x7300,notify->generation,24,0x5000);assert(!bubble_pixels);
+    event(0x7300,notify->generation,27,0x5000);
+    assert(bubble_pixels>3700 && bubble_pixels<4432);
+    assert(P65_BG_U32(0x5000+32)==700 && P65_BG_U32(0x5000+36)==800);
+    assert(!rh_platform_backgrounds_commit(&system));
+    assert(!object(0x6000)->event_count && !object(0x6200)->event_count && !object(0x6400)->event_count);
     fail_info=1;strcpy(bg.launcher,"/bad.bin");assert(rh_platform_backgrounds_stage(&bg)==-2143);
     puts("P65 all4 backgrounds: stages, draw/clip, native swipe restoration, delete/recreate, defaults/failures passed");return 0;
 }

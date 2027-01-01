@@ -124,7 +124,10 @@ static void test_success_and_restore(void) {
     assert(rd((uint32_t)source+4u)==(P65_BLUR_WIDTH|(P65_BLUR_HEIGHT<<16)));
     assert(rd((uint32_t)source+8u)==160u);
     uint16_t pixel;memcpy(&pixel,at(rd((uint32_t)source+16u),2),2);
-    assert(pixel==0x8963u); /* BGR input -> RGB565,70% darkening,constant boxfilter */
+    assert(pixel==0x6922u); /* RGB565: 13,9,2 at 54% brightness. */
+    uint32_t face=watchface;watchface=0;
+    p65_blur_watch(1);assert(p65_blur_source(":blur")==source && captures==1);
+    watchface=face;
     before=creates;p65_blur_watch(1);assert(creates==before && captures==1 && live_allocs==1);
     p65_blur_reset();p65_blur_watch(1);assert(p65_blur_source(":blur")!=source && captures==2);
     p65_blur_watch(1);assert(live_allocs==1 && max_live<=3u);

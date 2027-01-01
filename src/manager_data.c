@@ -1496,6 +1496,9 @@ done:
 static int serialize_protection(struct rh_manager_data *d,struct text *t,char **ids,uint32_t n,char **gens,uint32_t gn) {
     int rc=append(d,t,"{\"version\":1,\"generations\":"); if(!rc) rc=serialize_ids(d,t,gens,gn); if(!rc) rc=append(d,t,",\"protectedThemes\":"); if(!rc) rc=serialize_ids(d,t,ids,n); if(!rc) rc=append(d,t,"}"); return rc;
 }
+#if defined(RH_TARGET_P65) && RH_TARGET_P65
+#include "p65_empty_notice.inc"
+#endif
 int rh_manager_data_prepare_apply_excluding(struct rh_manager_data *d,const char *config_dir,const char *exclude_id) {
     struct compiled_mapping *maps=0; uint32_t map_count=0,rules=0,i,reference_n=0,previous_n=0,gn=0; char **refs=0,**previous=0,**gens=0;
     struct text mappings={0,0,0},backgrounds={0,0,0},calendar={0,0,0},protection={0,0,0},candidate={0,0,0};
@@ -1525,6 +1528,9 @@ int rh_manager_data_prepare_apply_excluding(struct rh_manager_data *d,const char
         if(rules>256u || mappings.n>32768u) { rc=RH_MANAGER_ERR_LIMIT; goto done; }
     }
     rc=generate_features(d,&backgrounds,&calendar); if(rc) goto done;
+#if defined(RH_TARGET_P65) && RH_TARGET_P65
+    rc=p65_notice_overlay(d,generation,&backgrounds,&mappings,rules,&overlay); if(rc) goto done;
+#endif
     rc=collect_references(d,mappings.p,0,&refs,&reference_n); if(!rc) rc=collect_references(d,backgrounds.p,1,&refs,&reference_n); if(!rc) rc=collect_references(d,calendar.p,2,&refs,&reference_n); if(rc) goto done;
     rc=protection_index(d,&previous,&previous_n,&gens,&gn); if(!rc) rc=live_references(d,&previous,&previous_n); if(rc) goto done;
     if(overlay) { rc=add_unique_id(d,&gens,&gn,generation); if(rc) goto done; }

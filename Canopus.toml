@@ -1,8 +1,8 @@
 schema = 1
 [module]
 id = "corona"
-version = "0.3.11"
-version_code = 14
+version = "0.3.17"
+version_code = 20
 kind = "target"
 language = "c"
 lifecycle = "resident-after-activation"
@@ -44,3 +44,6 @@ files = [
     "build/manager-resources/uncheck.bin",
     "build/manager-resources/logo.bin",
 ]
+
+[resources.targets]
+"redmi-watch-6-3.100.043" = ["build/manager-resources/logo-rw6.bin"]

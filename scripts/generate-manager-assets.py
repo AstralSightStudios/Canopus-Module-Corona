@@ -173,9 +173,24 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--check', action='store_true')
     parser.add_argument('--lvgl-v8', action='store_true', help='generate Band 9 Pro CF5 launcher icon')
+    parser.add_argument('--rw6', action='store_true', help='also generate the P65 117px launcher icon (Pillow)')
     args = parser.parse_args()
+    if args.rw6 and args.lvgl_v8:
+        parser.error('--rw6 requires LVGL v9')
     resource_dir, output = (V8_RESOURCE_DIR, V8_OUTPUT) if args.lvgl_v8 else (RESOURCE_DIR, OUTPUT)
     files, content, raw_total = build_resources(lvgl_v8=args.lvgl_v8)
+    if args.rw6:
+        from PIL import Image
+        with Image.open(ROOT / 'assets/manager/logo.png') as src:
+            icon = src.convert('RGBA').resize((111, 111), Image.Resampling.LANCZOS)
+        canvas = Image.new('RGBA', (117, 117))
+        canvas.paste(icon, (3, 3))
+        if canvas.getchannel('A').point(lambda a: 255 if a >= 128 else 0).getbbox() != (3, 3, 114, 114):
+            raise ValueError('P65 launcher silhouette must match the Manager icon')
+        image = to_lvgl(117, 117, canvas.tobytes())
+        verify_image(image, 117, 117, canvas.tobytes())
+        files['logo-rw6.bin'] = image
+        raw_total += len(image)
     if args.check:
         bad = [] if output.exists() and output.read_text() == content else [output]
         for filename, image in files.items():
