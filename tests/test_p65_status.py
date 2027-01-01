@@ -30,7 +30,7 @@ class Status(unittest.TestCase):
 #define P65_BG_U8(a) 0u
 #define RH_FW_IMAGE_OBJECT_CLASS 1u
 #define RH_FW_IMAGE_SOURCE_TYPE_OFFSET 92u
-struct p65_bg_surface {int id;} p65_bg_surfaces[4];
+struct p65_bg_surface {uint32_t root;} p65_bg_surfaces[4];
 #include "src/p65_status.inc"
 void span(int k,int y,int*l,int*r){p65_status_span(k,y,l,r);}
 ''')

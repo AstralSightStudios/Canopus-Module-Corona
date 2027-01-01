@@ -17,7 +17,7 @@
 
 #define RH_MODULE_ID "corona"
 #if defined(RH_TARGET_P65) && RH_TARGET_P65
-#define RH_VERSION "0.3.17"
+#define RH_VERSION "0.3.20"
 #else
 #define RH_VERSION "0.3.11"
 #endif

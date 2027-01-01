@@ -26,7 +26,11 @@ static enum p65_status_kind p65_status_image(struct p65_bg_surface *s,uint32_t o
     if(height!=48) return P65_NONE;
     /* A status slot may be a composite instead of an lv_image. Bound this
      * fallback to the P65 top bar, and spare both connected/disconnected ink. */
-    if(!src && width==48 && (x==156 || x==140) && y>=-47 && y<=12) return P65_PHONE_SLOT;
+    if(!src && width==48 && (x==156 || x==140) && s->root) {
+        /* During a vertical swipe the entire header moves with its root. */
+        int64_t dy=(int64_t)y-(int32_t)P65_BG_U32(s->root+32);
+        if((dy>=0 && dy<=12) || (y>=-47 && y<=12)) return P65_PHONE_SLOT;
+    }
     if(width==48 && p65_status_path(src,"resource/app/control_center/phone_conn.bin")) return P65_CONNECTED;
     if(width==48 && p65_status_path(src,"resource/app/control_center/phone_disconn.bin")) return P65_DISCONNECTED;
     if(width==64 && p65_status_path(src,"resource/app/control_center/Battery11_5green.bin")) return P65_BATTERY;

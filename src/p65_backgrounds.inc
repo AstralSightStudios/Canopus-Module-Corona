@@ -21,6 +21,8 @@ struct p65_bg_surface {
     uint32_t panels[8];
     unsigned scan_ticks, entry_ticks;
     uint32_t seen_snapshot;
+    int32_t phone_rect[4];
+    unsigned phone_pending;
     char path[2][RH_PATH];
     unsigned path_index;
 };
@@ -195,7 +197,7 @@ static void p65_bg_detach(struct p65_bg_surface *s) {
         if(s->panels[i] && p65_bg_live(s->panels[i])) p65_bg_remove(s->panels[i],P65_BG_CALLBACK(p65_bg_event));
         s->panels[i]=0;
     }
-    s->scan_ticks=s->entry_ticks=s->seen_snapshot=0;
+    s->scan_ticks=s->entry_ticks=s->seen_snapshot=s->phone_pending=0;
     p65_bg_native_foreground(s);
     if(owner && p65_bg_live(owner)) {
         p65_bg_scroll_descriptors(s,p65_bg_scroll_callback(s),s->native_scroll);
@@ -216,7 +218,7 @@ static void p65_bg_submit(uint32_t layer,const uint32_t *descriptor,const int32_
     ((void (*)(uint32_t,const void *,const int32_t *))(uintptr_t)
         P65_BG_NATIVE(RH_P65_BG_DRAW_IMAGE))(layer,descriptor,area);
 }
-static void p65_bg_draw(struct p65_bg_surface *s,uint32_t obj,uint32_t layer,enum p65_status_kind status) {
+static void p65_bg_draw_rect(struct p65_bg_surface *s,const int32_t rect[4],uint32_t layer,enum p65_status_kind status) {
     uint32_t source,descriptor[23],header[3]={0,0,0};
     int32_t area[4],saved[4],clip[4];unsigned i,w,h;
     const char *path=p65_bg_path(s);
@@ -226,7 +228,7 @@ static void p65_bg_draw(struct p65_bg_surface *s,uint32_t obj,uint32_t layer,enu
     w=header[1]&0xffffu;h=header[1]>>16;
     if(!w || !h || w>4096 || h>4096) return;
     for(i=0;i<4;++i) {
-        int32_t bound=(int32_t)P65_BG_U32(obj+28u+4u*i);
+        int32_t bound=rect[i];
         int32_t screen=i==2?431:i==3?513:0;
         saved[i]=(int32_t)P65_BG_U32(layer+24u+4u*i);
         clip[i]=i<2?(saved[i]>bound?saved[i]:bound):(saved[i]<bound?saved[i]:bound);
@@ -242,7 +244,7 @@ static void p65_bg_draw(struct p65_bg_surface *s,uint32_t obj,uint32_t layer,enu
     if(!status) {
         p65_bg_submit(layer,descriptor,area,clip,clip[0],clip[1],clip[2],clip[3]);
     } else {
-        int32_t x=(int32_t)P65_BG_U32(obj+28u),y=(int32_t)P65_BG_U32(obj+32u);
+        int32_t x=rect[0],y=rect[1];
         int rows=status==P65_BUBBLE?100:48;
         for(int row=0;row<rows;) {
             int l,r,end=row+1;
@@ -261,6 +263,26 @@ static void p65_bg_draw(struct p65_bg_surface *s,uint32_t obj,uint32_t layer,enu
         }
     }
     for(i=0;i<4;++i) P65_BG_U32(layer+24u+4u*i)=(uint32_t)saved[i];
+}
+static void p65_bg_draw(struct p65_bg_surface *s,uint32_t obj,uint32_t layer,enum p65_status_kind status) {
+    int32_t rect[4];
+    for(unsigned i=0;i<4;++i) rect[i]=(int32_t)P65_BG_U32(obj+28u+4u*i);
+    if(s==&p65_bg_surfaces[1] && obj!=s->root && rh_background_is_blur(p65_bg_path(s))) {
+        /* Capture coordinates, never a borrowed widget or layer pointer.
+         * A cached header can draw the battery without a phone image event. */
+        int32_t x=rect[0],y=rect[1];
+        int64_t w=(int64_t)rect[2]-x+1,h=(int64_t)rect[3]-y+1;
+        int battery=(x==212 && w==64 && ((h==40 && !status) || (h==48 && status==P65_BATTERY))) ||
+                    (x==196 && w==96 && h==48 && status==P65_CHARGING);
+        if(battery && y>=-47 && y<=517) {
+            x-=56;
+            if(h==40) y-=4;
+            s->phone_rect[0]=x;s->phone_rect[1]=y;
+            s->phone_rect[2]=x+47;s->phone_rect[3]=y+47;
+            s->phone_pending=1;
+        }
+    }
+    p65_bg_draw_rect(s,rect,layer,status);
 }
 /* Queue a bounded burst on the owner timer. Never traverse the tree inside
  * a child/scroll notification. The root often outlives the notification list. */
@@ -285,6 +307,16 @@ static void p65_bg_event(void *event) {
         if(object==s->root && (code==9 || code==36 || code==38)) {
             p65_bg_entry(s);return;
         }
+        if(s==&p65_bg_surfaces[1] && object==s->root) {
+            if(code==RH_P65_BG_DRAW_MAIN_BEGIN || code==RH_P65_BG_DRAW_MAIN_END)
+                s->phone_pending=0;
+            if(code==27u && s->phone_pending) {
+                s->phone_pending=0;
+                if(!s->busy && rh_background_is_blur(p65_bg_path(s)))
+                    p65_bg_draw_rect(s,s->phone_rect,((uint32_t *)event)[4],P65_PHONE_SLOT);
+                return;
+            }
+        }
         enum p65_status_kind status=P65_NONE;
         if(object!=s->root) {
             unsigned j=0;
@@ -293,15 +325,15 @@ static void p65_bg_event(void *event) {
             if(code==RH_P65_BG_DELETE) {s->panels[j]=0;s->scan_ticks=0;p65_bg_entry(s);return;}
             if(code!=RH_P65_BG_DRAW_MAIN_END && code!=27u) return;
             status=p65_status_image(s,object);
-            /* The phone and empty-state artwork may be a child of a canvas.
-             * Finish its matte after child drawing (P65 DRAW_POST_END), not
-             * underneath it. Battery and list rendering stay on MAIN_END. */
-            if(status==P65_PHONE_SLOT || status==P65_CONNECTED ||
-               status==P65_DISCONNECTED || status==P65_BUBBLE) {
-                if(code==27u && (!s->busy || s==&p65_bg_surfaces[2]))
+            /* A swipe can capture MAIN_END before POST_END. Treat file-backed
+             * phone images like the battery. Only a composite slot needs a
+             * second pass after its children; the empty notice is post-only. */
+            if(code==27u) {
+                if(status==P65_BUBBLE || (status==P65_PHONE_SLOT && !s->busy))
                     p65_bg_draw(s,object,((uint32_t *)event)[4],status);
                 return;
             }
+            if(status==P65_BUBBLE) return;
             if(code!=RH_P65_BG_DRAW_MAIN_END || (!status && !p65_bg_panel_kind(s,object))) return;
         }
         /* A touch drag can synchronously capture the notification page inside

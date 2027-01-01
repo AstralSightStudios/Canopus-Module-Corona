@@ -37,18 +37,19 @@ static void add_flag(uint32_t id,uint32_t flag){object(id)->flags|=flag;}
 static void clear_flag(uint32_t id,uint32_t flag){object(id)->flags&=~flag;}
 static void image_init(void *d){memset(d,0,92);((uint32_t *)d)[5]=92;}
 static int info(uintptr_t source,void *out){(void)source;if(fail_info)return 0;((uint32_t *)out)[1]=514u<<16|432u;return 1;}
+static unsigned phone_y=6;
 static unsigned status_pixels, bubble_pixels, touch_draws;
 static void draw(uint32_t layer,const void *d,const int32_t *a){const uint32_t *p=d;assert(layer==0x5000);assert(a[0]==0&&a[1]==0&&a[2]==431&&a[3]==513);if(p[7]==0x8000u) {
         unsigned x1=P65_BG_U32(layer+24),y1=P65_BG_U32(layer+28);
         unsigned x2=P65_BG_U32(layer+32),y2=P65_BG_U32(layer+36);
         if(x1==0 && x2==431) {++touch_draws;return;}
-        if(y1>=160) {
+        if(x1>=168 && x2<264 && y1>=160 && phone_y==6) {
             assert(x1>=168 && x2<264 && y2<260);
             assert(x2<190 || x1>242 || y2<202 || y1>211);
             bubble_pixels+=(x2-x1+1)*(y2-y1+1);return;
         }
-        assert(x1>=156 && x2<204 && y1>=6 && y2<54 && x1<=x2 && y1<=y2);
-        assert(x2<169 || x1>190 || y2<17 || y1>42);
+        assert(x1>=156 && x2<204 && y1>=phone_y && y2<phone_y+48 && x1<=x2 && y1<=y2);
+        assert(x2<169 || x1>190 || y2<phone_y+11 || y1>phone_y+36);
         status_pixels+=(x2-x1+1)*(y2-y1+1);return;
     }
     assert(P65_BG_U32(layer+24)==0&&P65_BG_U32(layer+28)==0&&P65_BG_U32(layer+32)==431&&P65_BG_U32(layer+36)==513);last_source=p[7];last_scale[0]=p[12];last_scale[1]=p[13];++draws;}
@@ -171,17 +172,56 @@ int main(void){
     for(unsigned j=0;j<sizeof(name);++j) P65_BG_U8(0x9000+j)=name[j];
     event(0x2000,p65_bg_surfaces[1].generation,36,0);rh_p65_surface_tick();
     assert(object(0x7200)->event_count==1);
-    event(0x7200,p65_bg_surfaces[1].generation,24,0x5000);assert(!status_pixels);
+    /* First eight rows enter the damage region before a post event. */
+    P65_BG_U32(0x5000+28)=6;P65_BG_U32(0x5000+36)=13;
+    event(0x7200,p65_bg_surfaces[1].generation,24,0x5000);
+    assert(status_pixels==48*8 && P65_BG_U32(0x5000+28)==6 && P65_BG_U32(0x5000+36)==13);
+    P65_BG_U32(0x5000+28)=0;P65_BG_U32(0x5000+36)=800;
+    status_pixels=0;
+    event(0x7200,p65_bg_surfaces[1].generation,24,0x5000);
+    assert(status_pixels==1656);
     event(0x7200,p65_bg_surfaces[1].generation,27,0x5000);
     assert(status_pixels==1656 && P65_BG_U32(0x5000+32)==700 && P65_BG_U32(0x5000+36)==800);
     P65_BG_U8(0x9000)='X';event(0x7200,p65_bg_surfaces[1].generation,27,0x5000);
     assert(status_pixels==1656);
     const char disconnected[]="resource/app/control_center/phone_disconn.bin";
     for(unsigned j=0;j<sizeof(disconnected);++j) P65_BG_U8(0x9000+j)=disconnected[j];
-    event(0x7200,p65_bg_surfaces[1].generation,27,0x5000);
+    event(0x7200,p65_bg_surfaces[1].generation,24,0x5000);
     assert(status_pixels==1656+1619);
     P65_BG_U8(0x7200+RH_FW_IMAGE_SOURCE_TYPE_OFFSET)=0;
     assert(p65_status_image(&p65_bg_surfaces[1],0x7200)==P65_PHONE_SLOT);
+    const unsigned positions[]={60,210,450,210,60,6};
+    for(unsigned i=0;i<6;i++) {
+        phone_y=positions[i];
+        P65_BG_U32(0x7200+32)=phone_y;P65_BG_U32(0x7200+40)=phone_y+47;
+        assert(phone_y==6 || p65_status_image(&p65_bg_surfaces[1],0x7200)==P65_NONE);
+        P65_BG_U32(0x2000+32)=phone_y-6;
+        unsigned pixels=status_pixels;
+        event(0x7200,p65_bg_surfaces[1].generation,24,0x5000);
+        assert(status_pixels==pixels+1619);
+        pixels=status_pixels;
+        event(0x7200,p65_bg_surfaces[1].generation,27,0x5000);
+        assert(status_pixels==pixels+1619);
+        P65_BG_U32(0x2000+32)=0;
+    }
+    /* A flattened header can omit the phone event entirely. Only its
+     * battery wrapper is drawn between root MAIN_END and POST_END. */
+    make_object(0x7400,0x2000);make_object(0x7500,0x7400);
+    P65_BG_U32(0x7400+28)=212;P65_BG_U32(0x7400+36)=275;
+    P65_BG_U32(0x7400+32)=110;P65_BG_U32(0x7400+40)=149;
+    unsigned gen=p65_bg_surfaces[1].generation;
+    event(0x2000,gen,36,0);rh_p65_surface_tick();
+    assert(object(0x7400)->event_count==1);
+    phone_y=106;
+    P65_BG_U32(0x5000+32)=203;
+    unsigned baseline=status_pixels;
+    event(0x7400,gen,24,0x5000);
+    event(0x2000,gen,27,0x5000);
+    assert(status_pixels==baseline+1619);
+    assert(P65_BG_U32(0x5000+32)==203);
+    event(0x2000,gen,27,0x5000);
+    assert(status_pixels==baseline+1619);
+    P65_BG_U32(0x5000+32)=700;phone_y=6;
     make_object(0x7300,0x3200);
     P65_BG_U32(0x7300+28)=168;P65_BG_U32(0x7300+32)=160;
     P65_BG_U32(0x7300+36)=263;P65_BG_U32(0x7300+40)=259;

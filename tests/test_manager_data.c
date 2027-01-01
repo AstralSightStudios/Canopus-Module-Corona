@@ -964,8 +964,23 @@ static void test_p65_empty_notice(void) {
     setup();
     assert(!rh_manager_data_create(&ctx,0,&d));
     assert(!rh_manager_data_choose(d,"feature:notifications","@blur"));
+    assert(!rh_manager_data_choose(d,"feature:controlCenter","@blur"));
     assert(!rh_manager_data_prepare_apply(d,"active/71"));
     char *map=read_fixture("active/71/mappings.tsv");
+    assert(strstr(map,"/resource/app/control_center/phone_conn.bin\tthemes/.active-71/phone_conn.bin\n"));
+    assert(strstr(map,"/resource/app/control_center/phone_disconn.bin\tthemes/.active-71/phone_disconn.bin\n"));
+    for(int offline=0;offline<2;offline++) {
+        const char *file=offline?"themes/.active-71/phone_disconn.bin":"themes/.active-71/phone_conn.bin";
+        unsigned char *icon=(unsigned char *)read_fixture(file);
+        assert(icon[4]==48 && icon[6]==48 && icon[8]==48);
+        for(int y=0;y<48;y++) for(int x=0;x<48;x++) {
+            unsigned k=icon[1036+y*48+x];assert(k<=24);
+            if(x<8 || x>=40 || y<9 || y>=39) assert(!icon[15+k*4]);
+            if(x==16 && y==14) assert(icon[15+k*4]==255 && icon[12+k*4]==(offline?102:229));
+            if(!offline && x==24 && y==24) assert(icon[15+k*4]==255 && !icon[12+k*4]);
+        }
+        free(icon);
+    }
     assert(strstr(map,"/resource/app/notifications/no_message.bin\tthemes/.active-71/no_message.bin\n"));free(map);
     const char *asset="themes/.active-71/no_message.bin";
     struct canopus_fs_stat st;
@@ -980,8 +995,9 @@ static void test_p65_empty_notice(void) {
     }
     free(img);fixture("active-config","active/71\n");assert(!rh_manager_data_complete_apply(d,1));
     assert(!rh_manager_data_choose(d,"feature:notifications","@system"));
+    assert(!rh_manager_data_choose(d,"feature:controlCenter","@system"));
     assert(!rh_manager_data_prepare_apply(d,"active/72"));
-    map=read_fixture("active/72/mappings.tsv");assert(!strstr(map,"no_message.bin"));free(map);
+    map=read_fixture("active/72/mappings.tsv");assert(!strstr(map,"no_message.bin") && !strstr(map,"phone_"));free(map);
     fixture("active-config","active/72\n");assert(!rh_manager_data_complete_apply(d,1));
     assert(!fs_exists(&ctx,asset));rh_manager_data_destroy(d);assert(!blocks&&!live_bytes);cleanup_dir(sandbox);
     setup();
