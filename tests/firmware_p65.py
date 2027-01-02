@@ -191,7 +191,7 @@ void rh_platform_free(void *p) {(void)p;}
         foreign = source + 256
         rule, view = SCRATCH + 0x4000, SCRATCH + 0x5000
         path = b"/resource/icons/selected.bin"
-        m.uc.mem_write(source, path + b"\0")
+        m.uc.mem_write(source, b"S:" + path + b"\0")
         m.uc.mem_write(foreign, b"/resource/icons/foreign.bin\0")
         m.uc.mem_write(rule, path.ljust(256, b"\0") + b"/data/canopus/m.corona/themes/demo/selected.bin".ljust(256, b"\0"))
         m.put(view, rule, 1, 0)

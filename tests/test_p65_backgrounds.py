@@ -27,7 +27,7 @@ class P65Backgrounds(unittest.TestCase):
     def test_four_surface_lifecycle(self):
         with tempfile.TemporaryDirectory(prefix='rh-p65-backgrounds-') as directory:
             directory=Path(directory)
-            (directory/'blur-test.inc').write_text('''static uintptr_t p65_blur_source(const char *path) {return rh_background_is_blur(path)?0:(uintptr_t)path;}
+            (directory/'blur-test.inc').write_text('''static uintptr_t p65_blur_source(const char *path) {return rh_background_is_blur(path)?0x8000u:(uintptr_t)path;}
 static void p65_blur_reset(void) {++blur_reset_calls;}
 static void p65_blur_watch(unsigned demand) {(void)demand;++blur_polls;}
 ''')

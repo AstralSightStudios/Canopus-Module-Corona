@@ -88,6 +88,7 @@ class Target1033(unittest.TestCase):
         self.assertIn('0x0c26cbc0', constants)
         self.assertEqual(selected['targets']['include'], [TARGET])
         original['targets']['include'] = [TARGET]
+        original['resources'].pop('targets', None)
         self.assertEqual(selected, original)
 
     def firmware(self):

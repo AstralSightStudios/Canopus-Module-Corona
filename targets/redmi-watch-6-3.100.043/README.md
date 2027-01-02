@@ -90,3 +90,14 @@ The feature suite executes the native font reference drain and QuickApp lookup.
 Native OS, mutex and selected callback leaves are modeled. These checks do not
 claim a successful firmware boot, hardware graphics behavior, or real-device
 acceptance. Firmware binaries and IDA databases are not source deliverables.
+
+
+## Manager and launcher fixes
+
+Generate the P65 117×117 launcher artwork (`logo-rw6.bin`, 111×111 visible)
+with `python3 scripts/generate-manager-assets.py --rw6`; the target-specific
+resource is declared in `Canopus.toml` and selected only for this exact target.
+The P65 Manager keeps navigation inside one page because native page resume is
+not reliable on this firmware. Empty-notification, phone-status and battery
+matte handling is limited to the exact P65 resources and remains `NOT_PROBED`
+on hardware.

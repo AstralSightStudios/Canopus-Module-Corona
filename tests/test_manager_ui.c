@@ -89,7 +89,7 @@ static int32_t backend_control(void *cookie,uint32_t gen,uint32_t key,uint32_t o
     if(op==CANOPUS_UI_CONTROL_CAPTURE) captured++;
     if(op==CANOPUS_UI_CONTROL_RELEASE_CAPTURE) released++;
     if(op==CANOPUS_UI_CONTROL_TRANSLATE && a==0) {uint32_t v=b<0?0:(uint32_t)b;if(v>largest_y)largest_y=v;}
-    if(op==CANOPUS_UI_CONTROL_SCROLL_QUERY) {struct canopus_ui_scroll_metrics_v1 *m=out;m->y=0;m->viewport_height=width>=300?height-56:444;m->content_height=41632;}
+    if(op==CANOPUS_UI_CONTROL_SCROLL_QUERY) {struct canopus_ui_scroll_metrics_v1 *m=out;m->y=0;m->viewport_height=width==432?440:width>=300?height-56:444;m->content_height=41632;}
     return 0;
 }
 static const struct canopus_ui_backend_v1 backend={sizeof(backend),2,0,(1u<<18)-1,backend_apply,backend_control};
@@ -415,7 +415,18 @@ int main(int argc,char **argv) {
     (void)i;
     assert(active_ui->committed.visuals[find_key(20)].background_rgb==0x1da362);
     assert(active_ui->committed.styles[find_key(20)].corner_radius==32);
-    assert(active_ui->committed.visuals[find_key(24)].x==(width>=300?186:133));
+    assert(active_ui->committed.visuals[find_key(24)].x==(width==432?258:width>=300?186:133));
+    if(width==432) {
+        const unsigned keys[]={20,40,41,30};
+        for(unsigned k=0;k<4;k++) {
+            unsigned index=find_key(keys[k]);
+            assert(active_ui->committed.visuals[index].x==18);
+            assert(active_ui->committed.layouts[index].width==396);
+        }
+        assert(active_ui->committed.visuals[find_key(21)].font_px==28);
+        assert(active_ui->committed.visuals[find_key(22)].font_px==24);
+        assert(active_ui->committed.visuals[find_key(30)].y==332);
+    }
     assert(active_ui->committed.visuals[find_key(24)].y==(width>=300?-7:1));
     /* Initial import errors must leave both return paths usable without a
        data model. A failed home render must still consume the host's back. */
@@ -655,7 +666,7 @@ event(10,CANOPUS_UI_EVENT_SCROLL,0,0,0,208);
          assert(mark!=0);
          /* Vertical placement is the post-commit TRANSLATE path, which the
             scroll assertions above already cover. */
-         {int row=(int)(width>=300?width:204);
+         {int row=(int)(width==432?396:width>=300?width:204);
           assert(active_ui->committed.visuals[mark].x+32==(int)(width-row)/2+row-13);}}
     }
     /* The tall variant keeps one card: SECTION at 160 owns the preview image
@@ -698,7 +709,7 @@ event(10,CANOPUS_UI_EVENT_SCROLL,0,0,0,208);
     find_text("正在接收 · 68%");
     /* The pinned banner and scroll viewport are siblings; the list must start
        below the card and its gap, with the same space removed from its height. */
-    {uint32_t banner=find_key(60),scroll=find_key(10);int content_height=width>=300?(int)height-56:444;
+    {uint32_t banner=find_key(60),scroll=find_key(10);int content_height=width==432?440:width>=300?(int)height-56:444;
         assert(active_ui->committed.nodes[banner].parent==active_ui->committed.nodes[scroll].parent);
         assert(active_ui->committed.visuals[banner].y==0);
         assert(active_ui->committed.visuals[scroll].y==active_ui->committed.layouts[banner].height+8);
@@ -718,7 +729,7 @@ event(10,CANOPUS_UI_EVENT_SCROLL,0,0,0,208);
        later phase transition brings the banner back. */
     tap(60,30000);assert_no_text("传输中断");
     assert(active_ui->committed.visuals[find_key(10)].y==0);
-    assert(active_ui->committed.layouts[find_key(10)].height==(width>=300?(int)height-56:444));
+    assert(active_ui->committed.layouts[find_key(10)].height==(width==432?440:width>=300?(int)height-56:444));
     s.phase=RH_XFER_PHASE_RECEIVING;s.percent=20;assert(!rh_manager_set_transfer_state(&s));pump();find_text("正在接收 · 20%");
     /* The active banner is the cancel entry: tapping it opens the CANCEL
        confirmation page, whose action revokes the task through the mediator
@@ -785,6 +796,33 @@ event(10,CANOPUS_UI_EVENT_SCROLL,0,0,0,208);
     assert(!entry->on_open(&context,active_ui,0));assert_route(0);
     assert(!(active_ui->committed.nodes[find_key(2)].flags&CANOPUS_UI_NODE_FLAG_HEADER_BACK));
     activate_text("资源管理");assert_route(1);
+    if(width==432) {
+        assert(!routed_routes && !pending_route);
+        entry->on_pause(&context,0,0);
+        assert(!entry->on_resume(&context,active_ui,0,0));assert_route(1);
+        back();assert_route(0);
+        activate_text("混搭微调");assert_route(3);
+        host_back();assert_route(0);assert(!routed_routes);
+        /* Screen-off revokes the context. A tap on wake can arrive as just
+         * PRESS / RELEASE, without the prefab's subsequent ACTIVATE. */
+        for(unsigned i=0;i<6;i++) {
+            uint32_t key=40u+(i&1u);
+            event(key,CANOPUS_UI_EVENT_PRESS,10,10,10,0);
+            event(key,CANOPUS_UI_EVENT_CANCEL,12,10,10,0);
+            entry->on_pause(&context,0,0);
+            free(active_ui);active_ui=malloc(sizeof(*active_ui));assert(active_ui);
+            assert(!canopus_ui_context_init(active_ui,&backend,0,dispatch,0));
+            assert(!entry->on_resume(&context,active_ui,0,0));assert_route(0);
+            assert(!strcmp(active_ui->committed.strings+active_ui->committed.nodes[find_key(41)].secondary_off,"自由搭配资源样式"));
+            event(key,CANOPUS_UI_EVENT_PRESS,20,10,10,0);
+            event(key,CANOPUS_UI_EVENT_MOVE,25,10,90,0);
+            event(key,CANOPUS_UI_EVENT_RELEASE,30,10,90,0);assert_route(0);
+            tap(key,50);assert_route(key==40u?1:3);
+            host_back();assert_route(0);assert(!routed_routes);
+        }
+        entry->on_close(&context,0);free(active_ui);active_ui=&ui;
+        puts("P65: secondary menus and resume use the original host view");return 0;
+    }
     assert(routed_routes==1);
     assert(active_ui->committed.nodes[find_key(2)].flags&CANOPUS_UI_NODE_FLAG_HEADER_BACK);
     back();assert_route(0);assert(routed_routes==2);

@@ -958,4 +958,61 @@ static void test_prepare_apply_excluding(void) {
     free(text);
     rh_manager_data_destroy(d);assert(!blocks&&!live_bytes);cleanup_dir(sandbox);
 }
-int main(void) {test_prepare_apply_excluding();test_dangling_reference_install_recovery();test_journal_revision_already_consumed();test_recovery_old_generation_and_probe_errors();test_recovery_payload_probe_errors();test_journal_prior_state_validation();test_empty_install_and_read_failures();test_versioned_directory_cleanup();test_v2_config_and_overlay_cleanup();test_install_cancel_and_terminal_commit();test_damaged_hash_reinstall();test_incremental_install();test_incremental_abort_and_fault();test_incremental_recovery_budget();test_connect_cleanup_and_sync();test_connect_install_and_list();test_connect_install_recovery();test_connect_install_update_and_validation();test_stale_journal_and_deleted_package();test_connect_empty_list();test_core();test_apply_overlap();test_faults();test_installed_metadata();test_overlay();test_migration();test_migration_merge();test_migration_empty_native();test_migration_retry();test_migration_fresh_retry();test_migration_invalid_registry();test_256_rules();test_pointer_and_config_gc();test_overlong_concrete_path();test_failed_close_buffer_ownership();printf("native manager data: all checks passed (service cap128 blocks/256KiB; peak %u blocks, %u bytes)\n",peak_blocks,peak_bytes);return 0;}
+#if defined(RH_TARGET_P65) && RH_TARGET_P65
+static void test_p65_empty_notice(void) {
+    struct rh_manager_data *d=0;
+    setup();
+    assert(!rh_manager_data_create(&ctx,0,&d));
+    assert(!rh_manager_data_choose(d,"feature:notifications","@blur"));
+    assert(!rh_manager_data_choose(d,"feature:controlCenter","@blur"));
+    assert(!rh_manager_data_prepare_apply(d,"active/71"));
+    char *map=read_fixture("active/71/mappings.tsv");
+    assert(strstr(map,"/resource/app/control_center/phone_conn.bin\tthemes/.active-71/phone_conn.bin\n"));
+    assert(strstr(map,"/resource/app/control_center/phone_disconn.bin\tthemes/.active-71/phone_disconn.bin\n"));
+    for(int offline=0;offline<2;offline++) {
+        const char *file=offline?"themes/.active-71/phone_disconn.bin":"themes/.active-71/phone_conn.bin";
+        unsigned char *icon=(unsigned char *)read_fixture(file);
+        assert(icon[4]==48 && icon[6]==48 && icon[8]==48);
+        for(int y=0;y<48;y++) for(int x=0;x<48;x++) {
+            unsigned k=icon[1036+y*48+x];assert(k<=24);
+            if(x<8 || x>=40 || y<9 || y>=39) assert(!icon[15+k*4]);
+            if(x==16 && y==14) assert(icon[15+k*4]==255 && icon[12+k*4]==(offline?102:229));
+            if(!offline && x==24 && y==24) assert(icon[15+k*4]==255 && !icon[12+k*4]);
+        }
+        free(icon);
+    }
+    assert(strstr(map,"/resource/app/notifications/no_message.bin\tthemes/.active-71/no_message.bin\n"));free(map);
+    const char *asset="themes/.active-71/no_message.bin";
+    struct canopus_fs_stat st;
+    assert(!fs_stat(&ctx,asset,&st) && st.size==10636);
+    unsigned char *img=(unsigned char *)read_fixture(asset);
+    assert(img[0]==25 && img[1]==10 && img[4]==96 && img[6]==100 && img[8]==96);
+    assert(!img[15] && img[12+4*4]==51 && img[15+4*4]==255 && img[12+4*8]==0 && img[15+4*8]==255);
+    for(int y=0;y<100;y++) for(int x=0;x<96;x++) {
+        unsigned k=img[1036+y*96+x];assert(k<=8);
+        if(!x || !y || x==95 || y==99) assert(k==0);
+        if(y==46 && (x==28 || x==48 || x==68)) assert(k==8);
+    }
+    free(img);fixture("active-config","active/71\n");assert(!rh_manager_data_complete_apply(d,1));
+    assert(!rh_manager_data_choose(d,"feature:notifications","@system"));
+    assert(!rh_manager_data_choose(d,"feature:controlCenter","@system"));
+    assert(!rh_manager_data_prepare_apply(d,"active/72"));
+    map=read_fixture("active/72/mappings.tsv");assert(!strstr(map,"no_message.bin") && !strstr(map,"phone_"));free(map);
+    fixture("active-config","active/72\n");assert(!rh_manager_data_complete_apply(d,1));
+    assert(!fs_exists(&ctx,asset));rh_manager_data_destroy(d);assert(!blocks&&!live_bytes);cleanup_dir(sandbox);
+    setup();
+    fixture("themes/beta/corona.json","{\"format\":\"canopus-resource-pack\",\"formatVersion\":1,\"themeId\":\"beta\",\"name\":\"B\",\"mappings\":[{\"source\":\"/resource/app/notifications/no_message.bin\",\"destination\":\"x.bin\"}]}");
+    assert(!rh_manager_data_create(&ctx,0,&d));
+    assert(!rh_manager_data_choose(d,"feature:notifications","@blur"));
+    assert(!rh_manager_data_prepare_apply(d,"active/73"));
+    map=read_fixture("active/73/mappings.tsv");
+    assert(strstr(map,"no_message.bin\tthemes/beta/x.bin") && !strstr(map,".active-73/no_message.bin"));free(map);
+    assert(!rh_manager_data_complete_apply(d,0));rh_manager_data_destroy(d);assert(!blocks&&!live_bytes);cleanup_dir(sandbox);
+    puts("P65: transparent empty notification, opaque dots, theme priority, system restore and cleanup passed");
+}
+#endif
+int main(void) {
+#if defined(RH_TARGET_P65) && RH_TARGET_P65
+    test_p65_empty_notice();
+#endif
+    test_prepare_apply_excluding();test_dangling_reference_install_recovery();test_journal_revision_already_consumed();test_recovery_old_generation_and_probe_errors();test_recovery_payload_probe_errors();test_journal_prior_state_validation();test_empty_install_and_read_failures();test_versioned_directory_cleanup();test_v2_config_and_overlay_cleanup();test_install_cancel_and_terminal_commit();test_damaged_hash_reinstall();test_incremental_install();test_incremental_abort_and_fault();test_incremental_recovery_budget();test_connect_cleanup_and_sync();test_connect_install_and_list();test_connect_install_recovery();test_connect_install_update_and_validation();test_stale_journal_and_deleted_package();test_connect_empty_list();test_core();test_apply_overlap();test_faults();test_installed_metadata();test_overlay();test_migration();test_migration_merge();test_migration_empty_native();test_migration_retry();test_migration_fresh_retry();test_migration_invalid_registry();test_256_rules();test_pointer_and_config_gc();test_overlong_concrete_path();test_failed_close_buffer_ownership();printf("native manager data: all checks passed (service cap128 blocks/256KiB; peak %u blocks, %u bytes)\n",peak_blocks,peak_bytes);return 0;}

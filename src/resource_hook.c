@@ -169,7 +169,8 @@ static int resolve_indexed(const struct rh_snapshot *snapshot, const char *path,
     for (i = n; !selected && i > 0; i--) {
         if (i < n && path[i-1u] == '/') selected = find_key(snapshot, path, i);
     }
-    if (!selected || (selected->flags & RH_INDEX_SYSTEM)) return 0;
+    if (!selected) return 2; /* internal: distinguish misses from explicit @system */
+    if (selected->flags & RH_INDEX_SYSTEM) return 0;
     dst = base + selected->destination_length;
     if (dst + n - selected->source_length >= RH_PATH) return -2;
     for (i = 0; i < base; i++) out[i] = root[i];
@@ -223,7 +224,7 @@ static int normalize_lookup_path(const char *s, uint32_t n,
 }
 
 /* Public paths are absolute. This function does no I/O, allocation or recursion. */
-int rh_resolve_view(const struct rh_mapping_view *view, const char *path,
+static int lookup(const struct rh_mapping_view *view, const char *path,
                     char out[RH_PATH]) {
     char canonical[RH_PATH];
     uint32_t i, selected = RH_RULES, best = 0, n = length(path), cn = 0, dst, j;
@@ -249,12 +250,50 @@ int rh_resolve_view(const struct rh_mapping_view *view, const char *path,
             best = size; selected = i;
         }
     }
-    if (selected == RH_RULES || system_destination(view->rules[selected].destination)) return 0;
+    if (selected == RH_RULES) return 2;
+    if (system_destination(view->rules[selected].destination)) return 0;
     dst = length(view->rules[selected].destination);
     if (dst + n - best >= RH_PATH) return -2;
     for (j = 0; j < dst; j++) out[j] = view->rules[selected].destination[j];
     for (j = best; j <= n; j++) out[dst+j-best] = path[j];
     return 1;
+}
+
+#if defined(RH_TARGET_P65) && RH_TARGET_P65
+/* Exact paths only; never conflate the green vitality badge with the rings. */
+static const char *const p65_keys[]={
+    "/resource/app/launcher/vitality.bin", "/resource/app/launcher/vitality_scale.bin",
+    "/resource/app/launcher/sport.bin", "/data/quickapp/app/perpetual_calendar/calendar_icon.bin",
+    "/resource/app/launcher/calendar.bin"};
+static const char *const p65_alternates[]={
+    "/resource/app/vitality/launcher.bin", "/resource/app/activities/launcher.bin",
+    "/resource/app/sports/launcher.bin", "/data/app/perpetual_calendar/calendar_icon.bin"};
+static int p65_key(const char *path) {
+    if(!path || (path[1]!='r' && path[1]!='d')) return -1;
+    for(unsigned i=0;i<5;i++) {
+        unsigned j=0;
+        while(path[j] && path[j]==p65_keys[i][j]) ++j;
+        if(!path[j] && !p65_keys[i][j]) return (int)i;
+    }
+    return -1;
+}
+int rh_p65_direct(const struct rh_mapping_view *view,const char *path,char out[RH_PATH]) {
+    int rc=lookup(view,path,out);
+    return rc==2?0:rc;
+}
+#endif
+int rh_resolve_view(const struct rh_mapping_view *view,const char *path,char out[RH_PATH]) {
+    int rc=lookup(view,path,out);
+#if defined(RH_TARGET_P65) && RH_TARGET_P65
+    if(rc==2 && view->count) {
+        int k=p65_key(path);
+        if(k>=0 && k<4) {
+            rc=lookup(view,p65_alternates[k],out);
+            if(k==3 && rc==2) rc=lookup(view,p65_keys[4],out);
+        }
+    }
+#endif
+    return rc==2?0:rc;
 }
 
 int rh_resolve(const struct rh_state *s, const char *path, char out[RH_PATH]) {

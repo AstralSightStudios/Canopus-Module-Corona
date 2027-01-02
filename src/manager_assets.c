@@ -13,10 +13,24 @@ struct asset_record {
 #include "generated/manager_assets_v8.inc"
 #else
 #define ASSET_FIRST RH_MANAGER_ASSET_STATUS_RUNNING
+#ifdef RH_P65_COMPACT
+#include "manager_assets_compact.inc"
+#else
 #include "generated/manager_assets.inc"
+#endif
 #endif
 #define ASSET_COUNT (sizeof(asset_records) / sizeof(asset_records[0]))
 
+#if defined(RH_TARGET_P65) && RH_TARGET_P65
+static const struct asset_record rw6_logo = {"logo-rw6.bin", 12u + 117u * 117u * 4u};
+static int use_rw6_logo;
+#endif
+static const struct asset_record *asset_for(unsigned id) {
+#if defined(RH_TARGET_P65) && RH_TARGET_P65
+    if (use_rw6_logo && id == RH_MANAGER_ASSET_LOGO - ASSET_FIRST) return &rw6_logo;
+#endif
+    return &asset_records[id];
+}
 static const struct canopus_context_v1 *asset_context;
 static char asset_root[CANOPUS_FS_PATH_MAX];
 static char asset_cache_dir[CANOPUS_FS_PATH_MAX];
@@ -210,10 +224,20 @@ int rh_manager_assets_install(const struct canopus_context_v1 *ctx) {
     if (rc) return rc;
     rc = join_path(asset_cache_tmp, asset_cache_dir, ".asset.tmp");
     if (rc) return rc;
+#if defined(RH_TARGET_P65) && RH_TARGET_P65
+    /* The dedicated P65 package uses a distinct cache key. Multi-target
+     * packages without that asset retain the existing 96px logo. */
+    struct canopus_fs_stat st;
+    rc = join_path(next_root, asset_root, rw6_logo.name);
+    if (rc) return rc;
+    rc = ctx->fs->stat(ctx, next_root, &st);
+    if (rc < 0 && rc != CANOPUS_SVC_ERR_NOTFOUND) return rc;
+    use_rw6_logo = (rc == 0);
+#endif
     for (i = 0; i < ASSET_COUNT; i++) {
-        rc = join_path(asset_source_paths[i], asset_root, asset_records[i].name);
+        rc = join_path(asset_source_paths[i], asset_root, asset_for(i)->name);
         if (rc) return rc;
-        rc = join_path(asset_cache_paths[i], asset_cache_dir, asset_records[i].name);
+        rc = join_path(asset_cache_paths[i], asset_cache_dir, asset_for(i)->name);
         if (rc) return rc;
         asset_resolved_paths[i] = 0;
     }
@@ -233,7 +257,7 @@ int rh_manager_asset_ensure(enum rh_manager_asset requested, const char **out_pa
     if (id >= ASSET_COUNT || !out_path)
         return CANOPUS_SVC_ERR_ARGUMENT;
     if (!asset_context) return CANOPUS_SVC_ERR_STATE;
-    asset = &asset_records[id];
+    asset = asset_for(id);
     if (verified_assets & (1u << id)) {
         *out_path = asset_resolved_paths[id];
         return 0;

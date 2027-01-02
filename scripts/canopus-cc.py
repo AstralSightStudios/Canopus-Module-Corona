@@ -30,6 +30,8 @@ def main():
         sys.exit('Resource Hook requires one supported exact Canopus target include directory')
     target = targets.pop()
     flags = [*TARGET_FLAGS[target], '-DRH_NATIVE_MANAGER=1']
+    if target == 'redmi-watch-6-3.100.043' and '-DRH_P65_COMPACT=1' in args:
+        args.append('-Oz')
     # Emulator-only touch/probe hooks never enter normal deliverables.
     if os.environ.get('RH_MANAGER_UI_TEST', '0') == '1':
         flags.append('-DRH_MANAGER_UI_TEST=1')
