@@ -71,6 +71,10 @@ struct rh_state {
     struct rh_rule *rules; uint32_t count, redirected, fallback;
     rh_open_fn original; void *driver; int installed;
     uint32_t rules_capacity;
+#if defined(RH_TARGET_P65) && RH_TARGET_P65
+    /* Last observed launcher reads: vitality, activities, sports, calendar. */
+    volatile uint8_t icon_reads[4];
+#endif
 };
 int rh_validate_rules(const struct rh_rule *, uint32_t);
 /* Legacy state backing is caller-owned and must have sufficient capacity.
@@ -84,6 +88,9 @@ int rh_reinstall_posix(struct rh_state *, void *, rh_open_fn *, rh_open_fn, rh_o
 int rh_install(struct rh_state *,void *,rh_open_fn *,rh_open_fn);
 int rh_resolve(const struct rh_state *, const char *, char out[RH_PATH]);
 int rh_resolve_view(const struct rh_mapping_view *, const char *, char out[RH_PATH]);
+#if defined(RH_TARGET_P65) && RH_TARGET_P65
+int rh_p65_direct(const struct rh_mapping_view *, const char *, char out[RH_PATH]);
+#endif
 /* TSV destinations are themes/... relative to app files (or @system).
  * Sources may also be validated @quickapp-icon/package declarations; they must
  * be materialized on the UI owner before use as native file mappings.

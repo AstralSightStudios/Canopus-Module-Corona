@@ -120,6 +120,7 @@ static void test_success_and_restore(void) {
     setup();assert(!p65_blur_source(0) && !p65_blur_source(""));
     const char *path="/theme/a.bin";assert(p65_blur_source(path)==(uintptr_t)path);
     reenter=1;p65_blur_watch(1);source=p65_blur_source(":blur");
+    assert(live_allocs==1 && !p65_blur_state.input);
     assert(source && captures==1 && creates==2 && invalidates==1 && cleans==2);
     assert(rd((uint32_t)source+4u)==(P65_BLUR_WIDTH|(P65_BLUR_HEIGHT<<16)));
     assert(rd((uint32_t)source+8u)==160u);
@@ -163,6 +164,10 @@ static void test_downsample_bottom_and_padding(void) {
     for(unsigned x=0;x<432u;++x) {p[513u*1300u+x*3u+2u]=255;}
     assert(p65_blur_downsample_bgr888(&v,plane,P65_BLUR_PIXELS));
     assert(plane[(P65_BLUR_HEIGHT-1u)*P65_BLUR_WIDTH]==0x8000u);
+    for(unsigned i=0;i<v.size;i++) p[i]=(unsigned char)((i*17u)^(i>>7));
+    assert(p65_blur_downsample_bgr888(&v,plane,P65_BLUR_PIXELS));
+    assert(p65_blur_downsample_bgr888(&v,(uint16_t *)(void *)p,P65_BLUR_PIXELS));
+    assert(!memcmp(p,plane,sizeof(plane)));
     v.size--;assert(!p65_blur_downsample_bgr888(&v,plane,P65_BLUR_PIXELS));free(p);
 }
 int main(void) {

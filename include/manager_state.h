@@ -15,6 +15,9 @@ struct rh_module_status_snapshot {
     uint8_t state;
     uint8_t refresh_pending;
     uint16_t active_rules;
+#if defined(RH_TARGET_P65) && RH_TARGET_P65
+    char icon_reads[5];
+#endif
     int32_t error_code;
     int32_t last_font_result;
     uint32_t last_changed;

@@ -1988,7 +1988,9 @@ int rh_manager_data_connect_list(struct rh_manager_data *d,uint32_t expected,uin
     if(d->count) {
         payload[12]=(uint8_t)((meta.has_version ? 1u:0u)|(meta.has_version_code ? 2u:0u)|(meta.has_author ? 4u:0u));
         payload[13]=(uint8_t)slen(meta.id); payload[14]=(uint8_t)slen(meta.name); payload[15]=(uint8_t)slen(meta.version); payload[16]=(uint8_t)slen(meta.author); payload[17]=(uint8_t)!meta.available;
-        for(i=0;i<8u;i++) payload[18u+i]=(uint8_t)(meta.version_code>>(8u*i));
+        /* Fixed-width little-endian halves avoid a runtime 64-bit shift helper under -Oz. */
+        list_u32(payload+18u,(uint32_t)meta.version_code);
+        list_u32(payload+22u,(uint32_t)(meta.version_code>>32));
         at=26u; copy(payload+at,meta.id,slen(meta.id)); at+=slen(meta.id); copy(payload+at,meta.name,slen(meta.name)); at+=slen(meta.name); copy(payload+at,meta.version,slen(meta.version)); at+=slen(meta.version); copy(payload+at,meta.author,slen(meta.author));
     }
     *size=n; return 0;

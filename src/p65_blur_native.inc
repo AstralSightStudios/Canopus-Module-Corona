@@ -30,7 +30,11 @@ static struct {
     uint32_t input, root, epoch, published;
     unsigned busy, demand, pending;
 } p65_blur_state;
-static uint16_t p65_blur_plane[P65_BLUR_PIXELS],p65_blur_work[P65_BLUR_PIXELS];
+/* Forward 6x6 downsampling consumes 18 input bytes horizontally before
+ * writing 2 bytes at the front. Subsequent rows start six strides later.
+ * Only after the last source read may the next plane be used for filtering. */
+_Static_assert(2u*P65_BLUR_PIXELS*sizeof(uint16_t)<=P65_BLUR_SCREEN_WIDTH*P65_BLUR_SCREEN_HEIGHT*3u,
+               "blur planes must fit the fenced BGR capture");
 
 static int p65_blur_ram(uint32_t p,uint32_t n) {
     return n && ((p>=0x3c000000u && p<0x3e000000u && n<=0x3e000000u-p) ||
@@ -167,15 +171,21 @@ static void p65_blur_watch(unsigned demand) {
        root!=P65_BLUR_WATCHFACE() || epoch!=p65_blur_state.epoch) goto done;
     if(!p65_blur_view(input,15u,P65_BLUR_SCREEN_WIDTH,P65_BLUR_SCREEN_HEIGHT,&input_view)) goto done;
     p65_blur_invalidate(input,&input_view);
-    if(!p65_blur_downsample_bgr888(&input_view,p65_blur_plane,P65_BLUR_PIXELS) ||
-       !rh_blur_filter_rgb565(p65_blur_plane,p65_blur_work,P65_BLUR_WIDTH,P65_BLUR_HEIGHT,5u,3u,54u)) goto done;
+    /* GPU fence, idle check and invalidation above grant CPU ownership. */
+    uint16_t *plane=(uint16_t *)(void *)input_view.pixels;
+    if(!p65_blur_downsample_bgr888(&input_view,plane,P65_BLUR_PIXELS) ||
+       !rh_blur_filter_rgb565(plane,plane+P65_BLUR_PIXELS,P65_BLUR_WIDTH,P65_BLUR_HEIGHT,5u,3u,54u)) goto done;
     output=((uint32_t (*)(uint32_t,uint32_t,uint32_t,uint32_t))(uintptr_t)
         P65_BLUR_NATIVE(P65_BLUR_DRAWBUF_CREATE))(P65_BLUR_WIDTH,P65_BLUR_HEIGHT,18u,0);
     if(!output) goto done;
     p65_blur_state.output[slot].descriptor=output;
     p65_blur_state.output[slot].retired=1;
     if(!p65_blur_view(output,18u,P65_BLUR_WIDTH,P65_BLUR_HEIGHT,&output_view) ||
-       !p65_blur_store_rgb565(p65_blur_plane,&output_view)) goto done;
+       !p65_blur_store_rgb565(plane,&output_view)) goto done;
+    /* No further native operation has read the input since the successful
+     * fence. Return the full frame now, not at the next one-second poll. */
+    p65_blur_state.input=0;
+    p65_blur_destroy(input);
     p65_blur_clean(output);
     if(root!=P65_BLUR_WATCHFACE() || epoch!=p65_blur_state.epoch) goto done;
     for(i=0;i<2u;++i) if(p65_blur_state.published && p65_blur_state.output[i].descriptor==p65_blur_state.published)

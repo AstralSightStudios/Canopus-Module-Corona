@@ -42,8 +42,12 @@ static int affected(const struct rh_mapping_view *previous,
                     const struct rh_mapping_view *current, uint32_t source) {
     char mapped[RH_PATH];
     const char *path;
-    if (!source || *(const char *)(uintptr_t)source != '/') return 0;
+    if (!source) return 0;
     path = (const char *)(uintptr_t)source;
+#if defined(RH_TARGET_P65) && RH_TARGET_P65
+    if (path[0]=='S' && path[1]==':' && path[2]=='/') path+=2;
+#endif
+    if (path[0]!='/') return 0;
     /* A changed rule may need to restore an owner covered only by the old
      * mapping, or redirect one covered only by the new mapping. */
     return (previous && previous->count && rh_resolve_view(previous, path, mapped) == 1) ||
@@ -65,6 +69,9 @@ static int same_path(uint32_t source, const char *path) {
     uint32_t i;
     const char *value = (const char *)(uintptr_t)source;
     if (!source) return 0;
+#if defined(RH_TARGET_P65) && RH_TARGET_P65
+    if (value[0]=='S' && value[1]==':' && value[2]=='/' && path[0]=='/') value+=2;
+#endif
     for (i = 0; i < RH_PATH; i++) {
         if (value[i] != path[i]) return 0;
         if (!path[i]) return 1;

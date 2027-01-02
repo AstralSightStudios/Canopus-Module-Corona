@@ -13,7 +13,11 @@ struct asset_record {
 #include "generated/manager_assets_v8.inc"
 #else
 #define ASSET_FIRST RH_MANAGER_ASSET_STATUS_RUNNING
+#ifdef RH_P65_COMPACT
+#include "manager_assets_compact.inc"
+#else
 #include "generated/manager_assets.inc"
+#endif
 #endif
 #define ASSET_COUNT (sizeof(asset_records) / sizeof(asset_records[0]))
 
