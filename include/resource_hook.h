@@ -71,10 +71,6 @@ struct rh_state {
     struct rh_rule *rules; uint32_t count, redirected, fallback;
     rh_open_fn original; void *driver; int installed;
     uint32_t rules_capacity;
-#if defined(RH_TARGET_P65) && RH_TARGET_P65
-    /* Last observed launcher reads: vitality, activities, sports, calendar. */
-    volatile uint8_t icon_reads[4];
-#endif
 };
 int rh_validate_rules(const struct rh_rule *, uint32_t);
 /* Legacy state backing is caller-owned and must have sufficient capacity.

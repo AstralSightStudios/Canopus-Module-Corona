@@ -17,7 +17,7 @@
 
 #define RH_MODULE_ID "corona"
 #if defined(RH_TARGET_P65) && RH_TARGET_P65
-#define RH_VERSION "0.3.22"
+#define RH_VERSION "0.3.23"
 #else
 #define RH_VERSION "0.3.11"
 #endif
@@ -749,7 +749,6 @@ static int rh_wrapper(void *d, const char *p, int m) {
         /* A live calendar bank beats a legacy static alias, not an explicit final key. */
         if (derived && rh_p65_direct(&view,RH_CALENDAR_OUTPUT_PATH,mapped)!=1) {
             result=S.original(d,derived,m);
-            if(result && result!=-1) S.icon_reads[3]='D';
         }
 #else
         if (derived && rh_resolve_view(&view, RH_CALENDAR_OUTPUT_PATH, mapped) != 1)
@@ -946,10 +945,6 @@ void rh_module_get_status_snapshot(struct rh_module_status_snapshot *out) {
          (status.error ? RH_MGR_STATE_CONFIG_ERROR : RH_MGR_STATE_RUNNING));
     out->refresh_pending = (uint8_t)(status.pending != 0u);
     out->active_rules = (uint16_t)status.count;
-#if defined(RH_TARGET_P65) && RH_TARGET_P65
-    for(unsigned i=0;i<4;i++) out->icon_reads[i]=S.icon_reads[i]?(char)S.icon_reads[i]:'?';
-    out->icon_reads[4]=0;
-#endif
     out->error_code = status.error;
     out->last_font_result = font_result;
     out->last_changed = font_last_changed;
@@ -1358,9 +1353,6 @@ static int poll_control_file(const char *signal, uint32_t signal_size,
         quickapp_declarations = new_declarations;
         new_declarations = 0;
     }
-#if defined(RH_TARGET_P65) && RH_TARGET_P65
-    if (revision || !identical) for(unsigned i=0;i<4;i++) S.icon_reads[i]=0;
-#endif
     if (!identical) {
         /* Transfer the old active owner to refresh; candidate owns the new
          * active map. Publish all stage flags atomically with the pointer. */
@@ -1658,9 +1650,6 @@ static int32_t prepare(const struct canopus_context_v1 *c) {
         quickapp_declarations = declarations;
         declarations = 0;
         active_snapshot = candidate;
-#if defined(RH_TARGET_P65) && RH_TARGET_P65
-        for(unsigned i=0;i<4;i++) S.icon_reads[i]=0;
-#endif
         S.count = candidate ? candidate->count : 0u;
         config_error = quickapp_error = 0;
         configured = 1;

@@ -1,4 +1,4 @@
-/* P65 launcher aliases, actual open diagnostics and @system precedence. */
+/* P65 launcher aliases, read fallback and @system precedence. */
 #include "resource_hook.h"
 #include <assert.h>
 #include <stdlib.h>
@@ -27,7 +27,7 @@ int main(void){
         assert(rh_resolve_view(&view,names[i],out)==1 && !strcmp(strrchr(out,'/')+1,dest[i]));
         assert(rh_posix_open_view(&s,&view,&s,names[i]+1,2)==(i==2?7:42));
     }
-    assert(!memcmp((const void *)s.icon_reads,"++!+",4));
+    assert(s.redirected==3 && s.fallback==1);
     assert(!rh_p65_direct(&view,names[3],out));
     assert(!rh_resolve_view(&view,"/resource/app/launcher/sport_record.bin",out));
     assert(!rh_resolve_view(&view,"/resource/app/launcher/vitality.bin.extra",out));
@@ -35,7 +35,7 @@ int main(void){
     const struct rh_rule rules[]={{"/resource/app/launcher/sport.bin","@system"},{"/resource/app/sports/launcher.bin",RH_THEME_ROOT "test/icon.bin"},{"/data/app/perpetual_calendar/calendar_icon.bin",RH_THEME_ROOT "test/old.bin"}};
     view=rh_rules_view(rules,3);
     assert(!rh_resolve_view(&view,names[2],out));
-    assert(rh_posix_open_view(&s,&view,&s,names[2]+1,2)==7 && s.icon_reads[2]=='-');
+    assert(rh_posix_open_view(&s,&view,&s,names[2]+1,2)==7 && s.redirected==3);
     assert(rh_resolve_view(&view,names[3],out)==1 && !strcmp(out,RH_THEME_ROOT "test/old.bin"));
     puts("PASS: P65 four icon aliases, legacy calendar, failed read, system mask, unrelated paths");
 }

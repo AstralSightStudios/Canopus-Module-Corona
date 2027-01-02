@@ -803,6 +803,23 @@ event(10,CANOPUS_UI_EVENT_SCROLL,0,0,0,208);
         back();assert_route(0);
         activate_text("混搭微调");assert_route(3);
         host_back();assert_route(0);assert(!routed_routes);
+        /* Screen-off revokes the context. A tap on wake can arrive as just
+         * PRESS / RELEASE, without the prefab's subsequent ACTIVATE. */
+        for(unsigned i=0;i<6;i++) {
+            uint32_t key=40u+(i&1u);
+            event(key,CANOPUS_UI_EVENT_PRESS,10,10,10,0);
+            event(key,CANOPUS_UI_EVENT_CANCEL,12,10,10,0);
+            entry->on_pause(&context,0,0);
+            free(active_ui);active_ui=malloc(sizeof(*active_ui));assert(active_ui);
+            assert(!canopus_ui_context_init(active_ui,&backend,0,dispatch,0));
+            assert(!entry->on_resume(&context,active_ui,0,0));assert_route(0);
+            assert(!strcmp(active_ui->committed.strings+active_ui->committed.nodes[find_key(41)].secondary_off,"自由搭配资源样式"));
+            event(key,CANOPUS_UI_EVENT_PRESS,20,10,10,0);
+            event(key,CANOPUS_UI_EVENT_MOVE,25,10,90,0);
+            event(key,CANOPUS_UI_EVENT_RELEASE,30,10,90,0);assert_route(0);
+            tap(key,50);assert_route(key==40u?1:3);
+            host_back();assert_route(0);assert(!routed_routes);
+        }
         entry->on_close(&context,0);free(active_ui);active_ui=&ui;
         puts("P65: secondary menus and resume use the original host view");return 0;
     }

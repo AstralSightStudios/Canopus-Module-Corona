@@ -340,24 +340,13 @@ int rh_posix_open_view(struct rh_state *s, const struct rh_mapping_view *view,
         return s->original(driver, path, mode);
     absolute[0] = '/';
     for (i = 0; i <= n; i++) absolute[i+1] = path[i];
-#if defined(RH_TARGET_P65) && RH_TARGET_P65
-    int icon=p65_key(absolute);
-    if(icon==4) icon=3;
-    if(icon>=0) s->icon_reads[icon]='-';
-#endif
     if (rh_resolve_view(view, absolute, mapped) == 1) {
-#if defined(RH_TARGET_P65) && RH_TARGET_P65
-        if(icon>=0) s->icon_reads[icon]='!';
-#endif
         result = s->original(driver, mapped+1, mode);
 #if defined(RH_TARGET_N67) && RH_TARGET_N67
         uint32_t size;
         if (result > 0 && rh_n67_check_image(result, absolute, &size)) {
 #else
         if (result != 0 && result != -1) {
-#endif
-#if defined(RH_TARGET_P65) && RH_TARGET_P65
-            if(icon>=0) s->icon_reads[icon]='+';
 #endif
             if (s->redirected != UINT32_MAX) s->redirected++;
             return result;

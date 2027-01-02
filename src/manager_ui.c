@@ -404,16 +404,7 @@ static int build_home(struct canopus_ui_tree_v1 *t) {
     TRY(label_box(t,22,subtitle,textw,U.wide?34:32,14,54,U.width==432?24:subfont,fg));
     TRY(U.ctx->ui->end(t));
     TRY(row(t,40,TR(HOME_RESOURCES,"资源管理"),TR(HOME_RESOURCES_HINT,"排序与管理资源包"),EV_RESOURCES));TRY(box(t,40,(int)U.row_width,96,((int)U.width-(int)U.row_width)/2,U.wide?122:128,0,0,-1,0));
-    const char *mix_hint=TR(HOME_MIX_HINT,"自由搭配资源样式");
-#if defined(RH_TARGET_P65) && RH_TARGET_P65
-    char icon_hint[48]="活/环/运/历  ";
-    if(U.status.icon_reads[0]) {
-        uint32_t used=len(icon_hint);
-        copy(icon_hint+used,sizeof(icon_hint)-used,U.status.icon_reads);
-        mix_hint=icon_hint;
-    }
-#endif
-    TRY(row(t,41,TR(HOME_MIX,"混搭微调"),mix_hint,EV_MIX));TRY(box(t,41,(int)U.row_width,96,((int)U.width-(int)U.row_width)/2,U.wide?226:232,0,0,-1,0));
+    TRY(row(t,41,TR(HOME_MIX,"混搭微调"),TR(HOME_MIX_HINT,"自由搭配资源样式"),EV_MIX));TRY(box(t,41,(int)U.row_width,96,((int)U.width-(int)U.row_width)/2,U.wide?226:232,0,0,-1,0));
     /* Bottom actions float 10px off the screen edge (the Band 11 content
        viewport stops 8px short of it), mirroring the Vela page placement. */
     return image_button(t,U.wide?RH_MANAGER_ASSET_RELOAD_WIDE:RH_MANAGER_ASSET_RELOAD,EV_RELOAD,U.wide?324:150,U.wide?80:78,
@@ -1384,6 +1375,14 @@ static int on_event(const struct canopus_context_v1 *ctx,struct canopus_ui_conte
             return render();
         }
         U.pressed=0;
+        /* P65 can omit the prefab CLICKED after resume. A successful
+         * replacement changes generation, invalidating a late ACTIVATE. */
+        if(U.width==432 && U.route==INDEX && click && U.press_key==e->key &&
+           e->time_ms-U.press_time<450u && e->x-U.start_x<=SLOP && U.start_x-e->x<=SLOP &&
+           e->y-U.start_y<=SLOP && U.start_y-e->y<=SLOP) {
+            if(event==EV_RESOURCES) {U.scroll[RESOURCES]=0;return navigate(RESOURCES,1);}
+            if(event==EV_MIX) {U.scroll[MIX]=0;return navigate(MIX,1);}
+        }
         if(event==EV_RELOAD && click) return request_reload();
         if(event==EV_DELETE && click) {
             if(U.route==DETAIL && !U.busy) {
@@ -1535,6 +1534,10 @@ static int on_open(const struct canopus_context_v1 *ctx,struct canopus_ui_contex
 static int on_resume(const struct canopus_context_v1 *ctx,struct canopus_ui_context_v1 *ui,uint32_t route,void *cookie) {
     (void)cookie;if(!U.opened || U.ctx!=ctx || route>=ROUTES) return CANOPUS_UI_ERR_STATE;
     U.ui=ui;U.bound_route=route;
+    if(U.width==432) {
+        U.suppressed=U.pressed=U.moved=0;
+        U.press_key=U.press_id=0;
+    }
     if(U.width!=432 && U.route!=route) {U.route=route;(void)load_route(route,1);}
     U.render_failed=0;
     rh_module_get_status_snapshot(&U.status);rh_manager_get_transfer_state(&U.transfer);
